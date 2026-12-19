@@ -227,13 +227,13 @@
   </div>
   <h1>Miss Hala's <span class="u">Exams</span> 📝</h1>
   <p class="subtitle">Home Exams 🏠</p>
-  <p class="subtitle-ar ar">امتحانات البيت — اكتب اسمك وكودك وحلّ لوحدك يا بطل!</p>
+  <p class="subtitle-ar ar">امتحانات البيت — اكتب اسمك والكود وحلّ لوحدك يا بطل!</p>
 
   <!-- LOGIN -->
   <section id="startScreen">
     <div class="card">
       <h2>Hello, Superhero! 🦸</h2>
-      <p class="h2ar ar" dir="rtl">أهلاً يا بطل! اكتب اسمك وكودك السري عشان تشوف امتحاناتك</p>
+      <p class="h2ar ar" dir="rtl">أهلاً يا بطل! اكتب اسمك والكود السري عشان تشوف امتحاناتك</p>
       <label class="namelabel" for="studentTypedName">Write your name ✏️
         <span class="ar">اكتب اسمك بنفسك</span>
       </label>
@@ -508,32 +508,33 @@
   ];
   var praiseIdx = Math.floor(Math.random() * PRAISE.length);
 
-  /* STUDENTS — code-only login: no names are shown in the UI.
-     Each student enters only their personal 4-digit code; the page
-     matches it against these salted PBKDF2 hashes (200k iterations,
-     salt "miss-hala-short-u:" + id) to identify the student internally.
-     Codes are never stored in plain text.
-     TO ADD A NEW STUDENT:
-       1. Pick a unique English id (e.g. "omar-ali") and a new 4-digit
-          code that no other student uses.
-       2. Generate the hash, e.g. in Python:
-            import hashlib
-            hashlib.pbkdf2_hmac("sha256", b"CODE", b"miss-hala-short-u:ID", 200000).hex()
-       3. Add one line below: {id, name, group, hash}. Done — the new
-          code will log that student in; name/group are only used for
-          recording results and the teacher dashboard. */
-  var STUDENTS = [
-    {id:"youssef", name:"يوسف سامي باشا", group:"تأسيس — السبت والثلاثاء ٣ عصرًا", hash:"c7cdd02d6e96721822734b21853cb355f7831b5be7197c2cfbe2afee97affbe2"},
-    {id:"sajda", name:"سجدة", group:"تأسيس — السبت والثلاثاء ٣ عصرًا", hash:"a4032e5941904325112c4075c221e790d326b502d76c0de038fc649e250cfc42"},
-    {id:"gamal", name:"جمال", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"099f5e8ad250a93af947b98f3f476f1eb0b179babad319fc71cdf34ee1bfb5af"},
-    {id:"hagar", name:"هاجر مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"29400cb261cb364f1f3d268c796f324dfb2c53726ecbbcfbe7c310a5f4abcf5a"},
-    {id:"hayat", name:"حياة عبد الواحد", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"3bee23d79030f4485b6b1ae368e6325d52b6ad34b70b326832614c91a72618f7"},
-    {id:"makka-tawil", name:"مكة الطويل", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"03af60a141991792bceba2df8c925a83bc87389d98fcfa065cbf7f931740d77b"},
-    {id:"makka-mahawish", name:"مكة مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"7aa53ab97ccf8536c07d431bff3dec5638237bd60f5eccc2eb37a3d8e69a5f95"},
-    {id:"omnia", name:"أمنية عطا", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"f4be2b224cbdb3288fba5ffb2b3ccb1623220e345d8826d4b09caaeaf92d1b06"},
-    {id:"ahmed-hannoun", name:"أحمد عبد الشافي حنون", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"28231c0407bad5fd82d98d8203b27f4dec1b30d9519728fc303399fdaf9c2989"},
-    {id:"malik", name:"مالك مهاوش", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"79e5dcba55d768df298b4c8e0826f7d8ee1c966c8de0132927cdbfb96436e14a"},
-    {id:"nada", name:"ندى عميرة", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"e1c2aee22d43062ff31657e86510af4896ca6e045b1ddd8b8d99699697d8bc23"}
+  /* Shared student code: ONE code for all students (Hala's choice).
+     Login = typed name (free text, no name list/dropdown in UI)
+     + the shared 4-digit code, stored only as a salted PBKDF2 hash
+     (200k iterations, salt "miss-hala-short-u:shared-students").
+     The roster below is internal only: it is never shown in the UI;
+     it only lets the page infer a known student's group from the
+     typed name for recording/dashboard. Unknown names still enter
+     with the shared code and are recorded with an empty group, so
+     Hala sees exactly who entered. To change the shared code,
+     generate a new hash in Python:
+       import hashlib
+       hashlib.pbkdf2_hmac("sha256", b"CODE", b"miss-hala-short-u:shared-students", 200000).hex()
+     and replace SHARED_CODE_HASH. To add a known student, add one
+     {name, group} line to ROSTER (no new code needed). */
+  var SHARED_CODE_HASH = "01f8a836387ea41d6c38eb62f285b6b9d2e8d7eabaeaa842459ec3db4dfc6b9a";
+  var ROSTER = [
+    {name:"يوسف سامي باشا", group:"تأسيس — السبت والثلاثاء ٣ عصرًا"},
+    {name:"سجدة", group:"تأسيس — السبت والثلاثاء ٣ عصرًا"},
+    {name:"جمال", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا"},
+    {name:"هاجر مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا"},
+    {name:"حياة عبد الواحد", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا"},
+    {name:"مكة الطويل", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا"},
+    {name:"مكة مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا"},
+    {name:"أمنية عطا", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا"},
+    {name:"أحمد عبد الشافي حنون", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا"},
+    {name:"مالك مهاوش", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا"},
+    {name:"ندى عميرة", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا"}
   ];
   var TEACHER_HASH = "4b49c905efe647cfed2fc1b4ada294f37724b7b5180b7d95e0256efd86ea0bdc";
   /* ============================================================
@@ -776,26 +777,24 @@
     var typedName = $("studentTypedName").value.trim().replace(/\s+/g," ");
     if (typedName.length < 2){ gateFail("اكتب اسمك الأول يا بطل ✏️"); $("studentTypedName").focus(); return; }
     var code = $("studentCode").value.trim();
-    if (!/^\d{4}$/.test(code)){ gateFail("اكتب الكود السري بتاعك — ٤ أرقام 🔐"); $("studentCode").focus(); return; }
+    if (!/^\d{4}$/.test(code)){ gateFail("اكتب الكود السري — ٤ أرقام 🔐"); $("studentCode").focus(); return; }
     $("loginBtn").disabled = true;
-    /* The code is the key: try it against every student's hash
-       (in parallel) and log in whoever matches. The typed name is
-       free text (no name list is shown) and is displayed/recorded. */
-    Promise.all(STUDENTS.map(function(s){
-      return codeHash(s.id, code).then(function(hash){
-        return (hash && hash === s.hash) ? s : null;
-      });
-    })).then(function(matches){
+    /* One shared code for all students. The typed name is free text
+       (no name list is shown) and is displayed/recorded; the group
+       is inferred only if the typed name matches the internal roster. */
+    codeHash("shared-students", code).then(function(hash){
       $("loginBtn").disabled = false;
-      var student = null;
-      matches.forEach(function(m){ if (m) student = m; });
-      if (!student){
+      if (!hash || hash !== SHARED_CODE_HASH){
         gateFail("الكود غلط يا بطل، جرّب تاني أو اسأل مس هالة 🙏");
         $("studentCode").value = ""; $("studentCode").focus();
         return;
       }
       $("gateError").classList.remove("show");
       $("studentCode").value = "";
+      var norm = function(t){ return t.trim().replace(/\s+/g," ").replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي"); };
+      var known = null;
+      ROSTER.forEach(function(r){ if (norm(r.name) === norm(typedName)) known = r; });
+      var student = { name:typedName, group: known ? known.group : "" };
       state = { name:typedName, student:student, exam:null, idx:0, score:0, locked:false, mistakes:[], resultSent:false };
       recordEvent({ student_name:typedName, student_group:student.group,
         event_type:"entry", exam_name:null,
