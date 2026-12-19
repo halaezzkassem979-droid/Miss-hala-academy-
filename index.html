@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="google" content="notranslate">
 <link rel="icon" href="data:,">
 <title>Miss Hala's Exams | Miss Hala Ezzat – Smart Teaching Academy</title>
 <meta name="author" content="Miss Hala Ezzat – Smart Teaching Academy">
@@ -237,7 +238,7 @@
       <label class="namelabel" for="studentName">What is your name?
         <span class="ar">اختار اسمك من القائمة</span>
       </label>
-      <select id="studentName" class="ar" dir="rtl" aria-label="اختار اسمك">
+      <select id="studentName" translate="no" class="ar notranslate" dir="rtl" aria-label="اختار اسمك">
         <option value="">— اختار اسمك —</option>
       </select>
       <label class="namelabel" for="studentCode">Your secret code 🔐
@@ -266,7 +267,7 @@
       <h2 style="font-size:21px">Our Words Today 📚</h2>
       <p class="h2ar ar">كلماتنا النهاردة — دوس على أي كلمة عشان تسمعها 🔊</p>
       <div class="words" id="wordBank"></div>
-      <div class="rules">
+      <div class="rules" id="ruleBank">
         <span class="rule">I want to + verb</span>
         <span class="rule">I can / He can / She can</span>
         <span class="rule">am / is / are</span>
@@ -444,11 +445,60 @@
       explain:"It is a cat. = هذه قطة 🐱" }
   ];
 
+  var GRADE1_WORDS = [
+    {en:"school", pic:"🏫"}, {en:"teacher", pic:"👩‍🏫"}, {en:"book", pic:"📖"},
+    {en:"pen", pic:"🖊️"}, {en:"pencil", pic:"✏️"}, {en:"bag", pic:"🎒"},
+    {en:"ruler", pic:"📏"}, {en:"chair", pic:"🪑"}, {en:"desk", pic:"🗄️"},
+    {en:"board", pic:"⬛"}, {en:"apple", pic:"🍎"}, {en:"egg", pic:"🥚"}
+  ];
+  var GRADE1_QUESTIONS = [
+    {type:"Listen & Choose 🎧", ar:"اسمع واختار الصورة الصح", listen:"book", speakListen:true, options:picOptions("📖",["✏️","📖","🎒","📏"]), explain:"book 📖"},
+    {type:"Listen & Choose 🎧", ar:"اسمع واختار الصورة الصح", listen:"pencil", speakListen:true, options:picOptions("✏️",["🖊️","🪑","✏️","🏫"]), explain:"pencil ✏️"},
+    {type:"Listen & Choose 🎧", ar:"اسمع واختار الصورة الصح", listen:"bag", speakListen:true, options:picOptions("🎒",["🎒","📖","🍎","⬛"]), explain:"bag 🎒"},
+    {type:"Listen & Choose 🎧", ar:"اسمع واختار الصورة الصح", listen:"ruler", speakListen:true, options:picOptions("📏",["🥚","📏","👩‍🏫","🖊️"]), explain:"ruler 📏"},
+    {type:"Look & Tick ✔️", ar:"بص على الصورة واختار الكلمة الصح", pic:"🏫", options:textOptions(["teacher","school","chair","egg"],1), explain:"school 🏫"},
+    {type:"Look & Tick ✔️", ar:"بص على الصورة واختار الكلمة الصح", pic:"👩‍🏫", options:textOptions(["teacher","pencil","apple","desk"],0), explain:"teacher 👩‍🏫"},
+    {type:"Look & Tick ✔️", ar:"بص على الصورة واختار الكلمة الصح", pic:"🪑", options:textOptions(["bag","board","chair","pen"],2), explain:"chair 🪑"},
+    {type:"Look & Tick ✔️", ar:"بص على الصورة واختار الكلمة الصح", pic:"⬛", options:textOptions(["ruler","book","school","board"],3), explain:"board ⬛"},
+    {type:"Match 🔗", ar:"وصّل الكلمة بالصورة الصح", text:"pen", options:picOptions("🖊️",["✏️","🖊️","📏","🎒"]), explain:"pen 🖊️"},
+    {type:"Match 🔗", ar:"وصّل الصورة بالكلمة الصح", pic:"🍎", options:textOptions(["egg","apple","bag","chair"],1), explain:"apple 🍎"},
+    {type:"Match 🔗", ar:"وصّل الكلمة بالصورة الصح", text:"desk", options:picOptions("🗄️",["🪑","🏫","🗄️","📖"]), explain:"desk 🗄️"},
+    {type:"Circle the Correct Word ⭕", ar:"اختار a ولا an", text:"___ apple 🍎", options:textOptions(["a","an","am","is"],1), explain:"an apple 🍎"},
+    {type:"Circle the Correct Word ⭕", ar:"اختار a ولا an", text:"___ book 📖", options:textOptions(["an","am","a","are"],2), explain:"a book 📖"},
+    {type:"Circle the Correct Word ⭕", ar:"اختار a ولا an", text:"___ egg 🥚", options:textOptions(["a","is","am","an"],3), explain:"an egg 🥚"},
+    {type:"Supply the Missing Letter 🔤", ar:"إيه الحرف الناقص؟", text:"p _ n", pic:"🖊️", options:textOptions(["a","e","o","u"],1), explain:"p + e + n = pen 🖊️"},
+    {type:"Supply the Missing Letter 🔤", ar:"إيه الحرف الناقص؟", text:"b _ g", pic:"🎒", options:textOptions(["a","e","i","o"],0), explain:"b + a + g = bag 🎒"},
+    {type:"Supply the Missing Letter 🔤", ar:"إيه الحرف الناقص؟", text:"d _ sk", pic:"🗄️", options:textOptions(["a","i","e","u"],2), explain:"d + e + s + k = desk 🗄️"},
+    {type:"Answer the Question 💬", ar:"جاوب على السؤال", text:"What's your name?", options:textOptions(["I am fine.","My name is Ali.","This is a pen.","Good morning."],1), explain:"What's your name? — My name is Ali. = ما اسمك؟ — اسمي علي."},
+    {type:"Answer the Question 💬", ar:"جاوب على السؤال", text:"How are you?", options:textOptions(["I am fine, thank you.","My name is Sara.","It is a bag.","I am seven."],0), explain:"How are you? — I am fine, thank you. = كيف حالك؟ — أنا بخير، شكرًا لك."},
+    {type:"Answer the Question 💬", ar:"جاوب على السؤال — بص على الصورة", text:"What is this?", pic:"✏️", options:textOptions(["This is a bag.","I am happy.","This is a pencil.","She is my teacher."],2), explain:"What is this? — This is a pencil. = ما هذا؟ — هذا قلم رصاص."},
+    {type:"Answer the Question 💬", ar:"جاوب على السؤال", text:"Are you happy?", options:textOptions(["Yes, I am.","My name is Omar.","This is a chair.","Goodbye."],0), explain:"Are you happy? — Yes, I am. = هل أنت سعيد؟ — نعم، أنا سعيد."},
+    {type:"Answer the Question 💬", ar:"جاوب على السؤال — بص على الصورة", text:"Is this a book?", pic:"📖", options:textOptions(["No, it is a pen.","Yes, it is.","I am fine.","My name is Nour."],1), explain:"Is this a book? — Yes, it is. = هل هذا كتاب؟ — نعم، إنه كتاب."},
+    {type:"Answer the Question 💬", ar:"جاوب على السؤال", text:"How old are you?", options:textOptions(["I am fine.","This is a ruler.","I am seven.","Good morning."],2), explain:"How old are you? — I am seven. = كم عمرك؟ — عمري سبع سنوات."},
+    {type:"Choose the Reply 👋", ar:"اختار الرد الصح", text:"Good morning!", options:textOptions(["Good morning!","Goodbye!","Thank you.","My name is Ali."],0), explain:"Good morning! — Good morning! = صباح الخير! — صباح الخير!"},
+    {type:"Choose the Reply 👋", ar:"اختار الرد الصح", text:"Goodbye!", options:textOptions(["Hello!","How are you?","Goodbye!","I am happy."],2), explain:"Goodbye! — Goodbye! = إلى اللقاء! — إلى اللقاء!"},
+    {type:"Complete 🧩", ar:"كمّل الجملة بالكلمة الصح", text:"I _____ a student.", options:textOptions(["is","am","are","an"],1), explain:"I am a student. = أنا طالب."},
+    {type:"Complete 🧩", ar:"كمّل الجملة بالكلمة الصح", text:"This _____ a ruler. 📏", options:textOptions(["am","are","is","a"],2), explain:"This is a ruler. = هذه مسطرة."},
+    {type:"Complete 🧩", ar:"كمّل الجملة بالكلمة الصح", text:"She _____ my teacher.", options:textOptions(["am","is","are","an"],1), explain:"She is my teacher. = هي معلمتي."},
+    {type:"Rearrange 🔀", ar:"رتّب الكلمات واختار الجملة الصح: happy / am / I", options:textOptions(["I happy am.","Am I happy.","I am happy.","Happy am I."],2), explain:"I am happy. = أنا سعيد."},
+    {type:"Rearrange 🔀", ar:"رتّب الكلمات واختار الجملة الصح: a pen / is / This", options:textOptions(["This is a pen.","Is this a pen.","A pen this is.","This a pen is."],0), explain:"This is a pen. = هذا قلم."},
+    {type:"Rearrange 🔀", ar:"رتّب الكلمات واختار الجملة الصح: is / My name / Ali", options:textOptions(["My name Ali is.","My name is Ali.","Is my name Ali.","Ali my name is."],1), explain:"My name is Ali. = اسمي علي."},
+    {type:"Translate ✍️", ar:"ترجم الجملة إلى الإنجليزية", text:"أنا طالب.", textAr:true, options:textOptions(["I am a teacher.","I am a student.","This is a student.","She is a student."],1), explain:"I am a student. = أنا طالب."},
+    {type:"Translate ✍️", ar:"ترجم الجملة إلى الإنجليزية", text:"هذه حقيبة.", textAr:true, options:textOptions(["This is a bag.","This is a book.","I am a bag.","It is a chair."],0), explain:"This is a bag. = هذه حقيبة."},
+    {type:"Translate ✍️", ar:"ترجم الجملة إلى الإنجليزية", text:"هي معلمتي.", textAr:true, options:textOptions(["He is my teacher.","I am my teacher.","She is my teacher.","This is my teacher."],2), explain:"She is my teacher. = هي معلمتي."},
+    {type:"Translate ✍️", ar:"ترجم الجملة إلى العربية", text:"I am happy.", options:textOptions([["أنا سعيد.",""],["أنا طالب.",""],["هو سعيد.",""],["هذه حقيبة.",""]],0), explain:"I am happy. = أنا سعيد."},
+    {type:"Translate ✍️", ar:"ترجم الجملة إلى العربية", text:"This is my school.", options:textOptions([["هذا كتابي.",""],["هذه مدرستي.",""],["أنا في المدرسة.",""],["هي معلمتي.",""]],1), explain:"This is my school. = هذه مدرستي."}
+  ];
+
   /* Exams hub — add a future exam by adding one entry here
      (its own words/questions) and it appears in the list. */
   var EXAMS = [
     { id:"short-vowel-u", icon:"🏠", title:"Short Vowel U — Home Exam",
-      desc:"امتحان البيت · كلمات Top Phonics Level 1", questions:QUESTIONS }
+      desc:"امتحان البيت · كلمات Top Phonics Level 1", questions:QUESTIONS, words:WORDS,
+      rules:["I want to + verb","I can / He can / She can","am / is / are","Verb / Noun"] },
+    { id:"grade1-unit1", icon:"🏫", title:"Grade 1 · Unit 1 — Welcome to My School",
+      desc:"سنة أولى · الوحدة الأولى · امتحان البيت", questions:GRADE1_QUESTIONS, words:GRADE1_WORDS,
+      rules:["What's your name?","How are you?","What is this?","I am / This is","a / an"] }
   ];
 
   var PRAISE = [
@@ -469,7 +519,11 @@
     {id:"hagar", name:"هاجر مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"29400cb261cb364f1f3d268c796f324dfb2c53726ecbbcfbe7c310a5f4abcf5a"},
     {id:"hayat", name:"حياة عبد الواحد", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"3bee23d79030f4485b6b1ae368e6325d52b6ad34b70b326832614c91a72618f7"},
     {id:"makka-tawil", name:"مكة الطويل", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"03af60a141991792bceba2df8c925a83bc87389d98fcfa065cbf7f931740d77b"},
-    {id:"makka-mahawish", name:"مكة مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"7aa53ab97ccf8536c07d431bff3dec5638237bd60f5eccc2eb37a3d8e69a5f95"}
+    {id:"makka-mahawish", name:"مكة مهاوش", group:"تأسيس ٢ — الأحد والأربعاء ٤ عصرًا", hash:"7aa53ab97ccf8536c07d431bff3dec5638237bd60f5eccc2eb37a3d8e69a5f95"},
+    {id:"omnia", name:"أمنية عطا", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"f4be2b224cbdb3288fba5ffb2b3ccb1623220e345d8826d4b09caaeaf92d1b06"},
+    {id:"ahmed-hannoun", name:"أحمد عبد الشافي حنون", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"28231c0407bad5fd82d98d8203b27f4dec1b30d9519728fc303399fdaf9c2989"},
+    {id:"malik", name:"مالك مهاوش", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"79e5dcba55d768df298b4c8e0826f7d8ee1c966c8de0132927cdbfb96436e14a"},
+    {id:"nada", name:"ندى عميرة", group:"سنة أولى — السبت والثلاثاء ٤ عصرًا", hash:"e1c2aee22d43062ff31657e86510af4896ca6e045b1ddd8b8d99699697d8bc23"}
   ];
   var TEACHER_HASH = "4b49c905efe647cfed2fc1b4ada294f37724b7b5180b7d95e0256efd86ea0bdc";
   /* ============================================================
@@ -657,8 +711,9 @@
     }
   }
 
-  // Word bank — tap a word to hear its recorded clip
-  $("wordBank").innerHTML = WORDS.map(function(w){
+  // Word bank — tap a word to hear it (recorded clip or device voice)
+  function renderWordBank(words){
+  $("wordBank").innerHTML = words.map(function(w){
     var marked = w.en.replace("u","<b>u</b>");
     return '<button type="button" class="word" data-word="'+w.en+'" aria-label="Listen to '+w.en+'">'+
            '<span class="pic" aria-hidden="true">'+w.pic+'</span>'+
@@ -669,12 +724,20 @@
       pauseOthers(tileAudio);
       document.querySelectorAll(".word.playing").forEach(function(b){ b.classList.remove("playing"); });
       btn.classList.add("playing");
-      tileAudio.src = WORD_AUDIO[btn.getAttribute("data-word")];
-      try{ tileAudio.currentTime = 0; }catch(e){}
-      tileAudio.onended = function(){ btn.classList.remove("playing"); };
-      if (!playEl(tileAudio)) btn.classList.remove("playing");
+      var src = WORD_AUDIO[btn.getAttribute("data-word")];
+      if (src) {
+        tileAudio.src = src;
+        try{ tileAudio.currentTime = 0; }catch(e){}
+        tileAudio.onended = function(){ btn.classList.remove("playing"); };
+        if (!playEl(tileAudio)) { btn.classList.remove("playing"); speak(btn.getAttribute("data-word")); }
+      } else {
+        speak(btn.getAttribute("data-word"));
+        setTimeout(function(){ btn.classList.remove("playing"); }, 900);
+      }
     });
   });
+  }
+  renderWordBank(WORDS);
 
   function shuffle(arr){
     var a = arr.slice();
@@ -738,6 +801,11 @@
         sfxPop();
         state.exam = EXAMS[Number(btn.getAttribute("data-exam"))];
         $("introTitle").textContent = state.exam.title + " " + state.exam.icon;
+        renderWordBank(state.exam.words || WORDS);
+        $("ruleBank").innerHTML = (state.exam.rules || []).map(function(r){
+          return '<span class="rule">'+r+'</span>'; }).join("");
+        $("hintAr").textContent = state.exam.questions.length + " سؤال — كل سؤال هيتصحح على طول ✅";
+        $("hintEn").textContent = state.exam.questions.length + " questions · instant correction";
         show("introScreen");
       });
     });
@@ -771,10 +839,11 @@
     if (q.listen){
       html += '<div class="listen">'+
         '<button type="button" class="listenbtn" id="listenBtn">🔊 Listen <span class="ar">اسمع</span></button>'+
+        (q.speakListen ? '' :
         '<div class="soundbar">'+
           '<span class="soundbar-label">🔊 Press play on the sound bar <span class="ar" dir="rtl">دوس تشغيل في شريط الصوت</span></span>'+
           '<audio id="wordPlayer" controls preload="auto" src="'+WORD_AUDIO[q.listen]+'"></audio>'+
-        '</div>'+
+        '</div>')+
         '</div>';
     }
     html += '<div class="options'+(isPics?' pics':'')+(opts.length===2?' single':'')+'">';
@@ -788,7 +857,10 @@
     html += '</div><div id="feedbackSlot"></div>';
     $("questionCard").innerHTML = html;
 
-    if (q.listen){
+    if (q.listen && q.speakListen){
+      activePlayer = null;
+      $("listenBtn").addEventListener("click", function(){ speak(q.listen); });
+    } else if (q.listen){
       var player = $("wordPlayer");
       activePlayer = player;
       var clipFailed = false;
