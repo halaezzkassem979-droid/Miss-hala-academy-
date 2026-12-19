@@ -473,20 +473,21 @@
   ];
   var TEACHER_HASH = "4b49c905efe647cfed2fc1b4ada294f37724b7b5180b7d95e0256efd86ea0bdc";
   /* ============================================================
-     BACKEND CONFIG — fill these two values to connect the free
-     database (Supabase). Until then entries/results are kept on
-     this device only (local fallback) and the teacher dashboard
-     says so.
-       url:     e.g. "https://xxxx.supabase.co"
-       anonKey: the project's public anon key
-     Expected table "exam_entries" with columns:
-       id uuid pk default gen_random_uuid(),
-       created_at timestamptz default now(),
-       student_name text, student_group text,
-       event_type text ('entry' or 'result'), exam_id text, exam_title text,
-       score int, total int, stars int, missed text
+     BACKEND — Supabase (free project "miss-hala-academy").
+     The publishable key below is public by design; access is
+     limited by row-level security on the table.
+     Table "exam_entries" columns:
+       id, student_name, student_group, exam_name,
+       event_type ('entry' or 'result'),
+       score, total, stars, missed, created_at
+     If the database cannot be reached, entries/results are kept
+     on this device as a local fallback.
      ============================================================ */
-  var BACKEND = { url:"", anonKey:"", table:"exam_entries" };
+  var BACKEND = {
+    url:"https://irhglyhhyfmrecxfhquj.supabase.co",
+    anonKey:"sb_publishable_22bvBV2fPFdGs-PhSsyMRg_935fxoOx",
+    table:"exam_entries"
+  };
   var LOCAL_KEY = "missHalaShortUEntries";
 
   function cairoNow(){
@@ -515,7 +516,8 @@
         headers:{"Content-Type":"application/json","apikey":BACKEND.anonKey,
           "Authorization":"Bearer " + BACKEND.anonKey,"Prefer":"return=minimal"},
         body:JSON.stringify({student_name:entry.student_name, student_group:entry.student_group,
-          event_type:entry.event_type, exam_id:entry.exam_id, exam_title:entry.exam_title, score:entry.score, total:entry.total,
+          exam_name:entry.exam_name || entry.exam_title || null,
+          event_type:entry.event_type, score:entry.score, total:entry.total,
           stars:entry.stars, missed:entry.missed})
       }).then(function(r){ return r.ok; }).catch(function(){ return false; });
     }catch(e){ return Promise.resolve(false); }
@@ -716,7 +718,7 @@
       $("studentCode").value = "";
       state = { name:student.name, student:student, exam:null, idx:0, score:0, locked:false, mistakes:[], resultSent:false };
       recordEvent({ student_name:student.name, student_group:student.group,
-        event_type:"entry", exam_id:null, exam_title:null,
+        event_type:"entry", exam_name:null,
         score:null, total:null, stars:null, missed:null });
       openHub();
     });
@@ -904,8 +906,7 @@
         ? state.mistakes.map(function(q,i){ return (i+1) + ") " + q.explain; }).join("\n")
         : "لا توجد أخطاء — كله صح 🏆";
       recordEvent({ student_name:state.student.name, student_group:state.student.group,
-        event_type:"result", exam_id:state.exam ? state.exam.id : null,
-        exam_title:state.exam ? state.exam.title : null,
+        event_type:"result", exam_name:state.exam ? state.exam.title : null,
         score:state.score, total:total, stars:starCount, missed:missed
       }).then(function(savedToBackend){
         var note = $("sendNote");
@@ -969,7 +970,9 @@
     dash.hidden = false;
     dash.innerHTML = '<p class="dashnote ar" dir="rtl">بنحمّل البيانات…</p>';
     loadEntries().then(function(res){
-      var rows = res.rows || [];
+      var rows = (res.rows || []).filter(function(r){
+        return r.student_name !== "__connection_test__";
+      });
       var entered = {}, results = [];
       rows.forEach(function(r){
         if (r.event_type === "entry") entered[r.student_name] = true;
@@ -978,7 +981,9 @@
       var enteredNames = Object.keys(entered);
       var sourceNote = res.source === "backend"
         ? "البيانات دي من قاعدة البيانات المتصلة ✅ — بتشوفيها من أي جهاز."
-        : "قاعدة البيانات لسه مش متصلة، فاللي ظاهر هنا محفوظ على الجهاز ده بس. أول ما نربطها هتشوفي دخول ونتائج كل الطلبة من أي جهاز.";
+        : res.source === "local-fallback"
+          ? "مش قادرين نوصل لقاعدة البيانات دلوقتي، فاللي ظاهر هنا محفوظ على الجهاز ده بس. جرّبي زرار التحديث بعد شوية."
+          : "اللي ظاهر هنا محفوظ على الجهاز ده بس.";
       var html = '<p class="dashnote ar" dir="rtl">'+sourceNote+'</p>'+
         '<div class="dashstats" dir="rtl">'+
           '<div class="stat"><b>'+enteredNames.length+'</b><span>طالب دخل</span></div>'+
@@ -993,7 +998,7 @@
         // group by exam (entries without an exam = site entry)
         var groups = {};
         rows.forEach(function(r){
-          var key = r.exam_title || "دخول الموقع";
+          var key = r.exam_name || r.exam_title || "دخول الموقع";
           (groups[key] = groups[key] || []).push(r);
         });
         Object.keys(groups).forEach(function(title){
