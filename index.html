@@ -101,6 +101,20 @@
   .qblock{border:3px solid var(--line);border-radius:22px;padding:16px;margin:14px 0;background:var(--bg)}
   .opt.selected{border-color:var(--purple);background:#efe6ff}
   .explainline{font-weight:800;margin-top:10px}
+  .parablock{border:3px dashed var(--purple);border-radius:22px;padding:16px;margin:14px 0;background:var(--card)}
+  .paratopic{font-family:"Baloo Bhaijaan 2",sans-serif;font-size:clamp(24px,6.5vw,34px);font-weight:800;text-align:center;margin:6px 0 2px;color:var(--purple)}
+  .guidewords{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+  .guideword{border:3px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:900;font-size:18px;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:48px}
+  .guideword .pic{font-size:22px}
+  .guideword.used{border-color:var(--mint);background:var(--mint-soft)}
+  .starters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+  .starter{border:2px solid var(--sky);background:var(--sky-soft);color:var(--ink);font:inherit;font-weight:800;font-size:15px;border-radius:999px;padding:7px 12px;cursor:pointer;min-height:42px}
+  .paratext{width:100%;box-sizing:border-box;font:inherit;font-size:20px;font-weight:700;line-height:1.7;color:var(--ink);background:var(--bg);border:3px solid var(--line);border-radius:18px;padding:14px;min-height:170px;resize:vertical}
+  .paratext:focus{outline:3px solid var(--purple);border-color:var(--purple)}
+  .paracount{text-align:center;color:var(--muted);font-weight:900;font-size:15px;margin:8px 0 0}
+  .parafeedback{margin-top:12px;background:var(--sun-soft);border-radius:16px;padding:12px 14px;font-weight:800;font-size:16px;text-align:left}
+  .parafeedback .ar{display:block;color:var(--muted);font-size:14px;font-weight:700}
+  .entrylist .para{display:block;margin-top:8px;background:var(--sun-soft);border-radius:12px;padding:10px 12px;color:var(--ink);font-size:14px;font-weight:700;white-space:pre-line;direction:ltr;text-align:left}
   .teacherlink{display:block;margin:18px auto 0;border:2px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-weight:900;font-size:15px;border-radius:999px;padding:10px 20px;cursor:pointer;min-height:46px}
   .dashstats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
   .stat{background:var(--sun-soft);border-radius:18px;padding:14px 8px;text-align:center}
@@ -605,6 +619,28 @@
     {name:"Exam 4 · Writing ✍️",ar:"كتابة وترجمة",mix:[["missing",5],["rearrange",5],["foundation",6],["translateAr",2],["translateEn",2]]},
     {name:"Exam 5 · Mixed Challenge 🏆",ar:"تحدي شامل وترجمة",mix:[["listen",2],["qa",3],["grammar",2],["missing",2],["rearrange",2],["foundation",5],["translateAr",2],["translateEn",2]]}
   ];
+  /* ===== Paragraph writing at the end of every Grade 1/2 unit exam =====
+     5 guide words from the unit; Grade 1 writes 3-5 short sentences,
+     Grade 2 writes 5 sentences. Gentle checks only, never harsh grading. */
+  var PARA_TOPICS={
+    "1-1":["My School","مدرستي"],"1-2":["Colors and Shapes","الألوان والأشكال"],
+    "1-3":["My Family","عائلتي"],"1-4":["My Body","جسمي"],
+    "1-5":["On the Farm","في المزرعة"],"1-6":["Animals","الحيوانات"],
+    "2-1":["About Me","عن نفسي"],"2-2":["Colors, Shapes and Numbers","الألوان والأشكال والأرقام"],
+    "2-3":["In My Classroom","في فصلي"],"2-4":["My Day","يومي"],
+    "2-5":["My Home","بيتي"],"2-6":["Rooms in My Home","غرف بيتي"]
+  };
+  function makeParagraph(grade,unitNo,words,examIdx){
+    var topic=PARA_TOPICS[grade+"-"+unitNo]||["My Topic","موضوعي"];
+    var guide=[];
+    for(var k=0;k<5;k++){ var w=words[(examIdx*3+k*2)%words.length];
+      guide.push(Array.isArray(w)?{en:w[0],pic:w[1]}:{en:w.en,pic:w.pic}); }
+    return {topic:topic[0],topicAr:topic[1],words:guide,grade:grade,
+      minSent:grade===1?3:5,maxSent:5,
+      starters:grade===1?["This is ","I like ","I can ","I am ","It is "]
+                        :["I have ","There is ","I like ","Every day I ","I can "]};
+  }
+  EXAMS[1].paragraph=makeParagraph(1,1,GRADE1_WORDS,0);
   GENERATED_UNITS.forEach(function(unit,ui){
     EXAM_PLANS.forEach(function(plan,ei){
       var qs=[], seed=ui*37+ei*13+3;
@@ -615,9 +651,10 @@
       });
       EXAMS.push({id:"g"+unit.g+"-u"+unit.u+"-e"+(ei+1),icon:unit.icon,
         title:"Grade "+unit.g+" · Unit "+unit.u+" — "+plan.name,
-        desc:(unit.g===1?"سنة أولى":"سنة تانية")+" · الوحدة "+unit.u+" · "+plan.ar+" · "+unit.t,
+        desc:(unit.g===1?"سنة أولى":"سنة تانية")+" · الوحدة "+unit.u+" · "+plan.ar+" · براجراف ✍️ · "+unit.t,
         cat:"Grade "+unit.g, group:"Grade "+unit.g+" · Unit "+unit.u+" — "+unit.t,
         questions:qs, words:unit.words.map(function(w){return {en:w[0],pic:w[1]};}),
+        paragraph:makeParagraph(unit.g,unit.u,unit.words,ei),
         rules:["am / is / are","can","I want to","a / an","this / that","have / has"]});
     });
   });
@@ -942,7 +979,7 @@
       html += '<button type="button" class="examcard" data-exam="'+i+'">'+
         '<span class="icon" aria-hidden="true">'+ex.icon+'</span>'+
         '<span><span class="t">'+ex.title+'</span>'+
-        '<span class="d ar" dir="rtl">'+ex.desc+' · '+ex.questions.length+' سؤال</span></span>'+
+        '<span class="d ar" dir="rtl">'+ex.desc+' · '+ex.questions.length+' سؤال'+(ex.paragraph?' + براجراف ✍️':'')+'</span></span>'+
         '<span class="go" aria-hidden="true">➡️</span></button>';
     });
     $("examList").innerHTML = html;
@@ -957,7 +994,7 @@
         renderWordBank(state.exam.words || WORDS);
         $("ruleBank").innerHTML = (state.exam.rules || []).map(function(r){
           return '<span class="rule">'+r+'</span>'; }).join("");
-        $("hintAr").textContent = state.exam.questions.length + " سؤال — الأسئلة كلها تحت بعض، وبعد التسليم هيظهر التصحيح ✅";
+        $("hintAr").textContent = state.exam.questions.length + " سؤال" + (state.exam.paragraph ? " + براجراف ✍️" : "") + " — الأسئلة كلها تحت بعض، وبعد التسليم هيظهر التصحيح ✅";
         $("hintEn").textContent = state.exam.questions.length + " questions · stacked paper exam";
         show("introScreen");
       });
@@ -968,11 +1005,83 @@
     if (!state.student || !state.exam) { show("startScreen"); return; }
     state.idx = 0; state.score = 0; state.locked = false;
     state.mistakes = []; state.resultSent = false; state.answers = {};
+    state.paragraphText = ""; state.paragraphAnalysis = null;
     state.shuffled = currentQuestions().map(function(q){ return shuffle(q.options); });
     show("examScreen");
     renderStacked();
   }
   function currentQuestions(){ return state.exam ? state.exam.questions : QUESTIONS; }
+  function paragraphHtml(para,qCount){
+    var target = para.grade===1 ? "Write 3 to 5 sentences." : "Write 5 sentences.";
+    var targetAr = para.grade===1 ? "اكتب من ٣ إلى ٥ جمل قصيرة من دماغك" : "اكتب ٥ جمل من دماغك";
+    var html='<div class="parablock" id="paraBlock">';
+    html+='<p class="qtype">'+(qCount+1)+'. Paragraph Writing ✍️</p>';
+    html+='<p class="paratopic">'+para.topic+'</p>';
+    html+='<p class="qar ar" dir="rtl">اكتب براجراف عن «'+para.topicAr+'» واستعمل الكلمات الخمسة دي 👇 دوس على أي كلمة عشان تسمعها 🔊</p>';
+    html+='<p class="qar">'+target+' Use the 5 guide words:</p>';
+    html+='<div class="guidewords">'+para.words.map(function(w,i){
+      return '<button type="button" class="guideword" data-guide="'+i+'" data-word="'+w.en+'"><span class="pic" aria-hidden="true">'+w.pic+'</span> '+w.en+' 🔊</button>';
+    }).join("")+'</div>';
+    html+='<p class="qar ar" dir="rtl">محتاج مساعدة؟ دوس على بداية جملة وهتتكتب لك 👇</p>';
+    html+='<div class="starters">'+para.starters.map(function(st){
+      return '<button type="button" class="starter" data-starter="'+st+'">'+st.trim()+' …</button>';
+    }).join("")+'</div>';
+    html+='<textarea class="paratext" id="paraText" dir="ltr" lang="en" autocomplete="off" autocapitalize="sentences" placeholder="Write your paragraph here…"></textarea>';
+    html+='<p class="paracount" id="paraCount">0 sentences · 0 words · guide words 0/5</p>';
+    html+='<div id="paraFeedback"></div></div>';
+    return html;
+  }
+  function analyzeParagraph(text,para){
+    var t=(text||"").trim();
+    var wordList=t?t.split(/\s+/).filter(function(x){return /[A-Za-z]/.test(x);}):[];
+    var segs=t.split(/[.!?]+/).filter(function(x){return /[A-Za-z]/.test(x);});
+    var used=[],missing=[];
+    para.words.forEach(function(w){
+      var pat=new RegExp("\\b"+w.en.replace(/ /g,"\\s+")+"s?\\b","i");
+      if(pat.test(t)) used.push(w.en); else missing.push(w.en);
+    });
+    var capitals=segs.filter(function(x){return /^\s*[A-Z]/.test(x);}).length;
+    return {text:t,words:wordList.length,sentences:segs.length,used:used,missing:missing,
+      startsCapital:/^[A-Z]/.test(t),endsStop:/[.!?]$/.test(t),
+      allCapitals:segs.length>0&&capitals===segs.length};
+  }
+  function paragraphFeedbackHtml(a,para){
+    function line(ok,en,ar){ return '<div>'+(ok?"✅ ":"💪 ")+en+'<span class="ar" dir="rtl">'+ar+'</span></div>'; }
+    var sentOk=a.sentences>=para.minSent&&a.sentences<=para.maxSent+2;
+    var html='<div class="parafeedback"><b>Your paragraph ✍️</b>';
+    html+=line(sentOk,"You wrote "+a.sentences+" sentence(s) and "+a.words+" word(s).",
+      sentOk?"برافو، عدد الجمل مظبوط!":"حاول تكتب "+(para.grade===1?"من ٣ إلى ٥ جمل":"٥ جمل")+" يا بطل.");
+    html+=line(a.used.length===5,"Guide words used: "+a.used.length+"/5"+(a.missing.length?" — try to use: "+a.missing.join(", "):" — all of them! 🌟"),
+      a.used.length===5?"استعملت الكلمات الخمسة كلهم!":"لسه في كلمات ما استعملتهاش، جرّب تحطها في جمل.");
+    html+=line(a.startsCapital&&a.allCapitals,"Capital letters at the start of sentences.",
+      (a.startsCapital&&a.allCapitals)?"الحروف الكبيرة في أول الجمل مظبوطة.":"افتكر تبدأ كل جملة بحرف كبير Capital.");
+    html+=line(a.endsStop,"Full stop at the end.","ما تنساش النقطة في آخر البراجراف.");
+    html+='<div>⭐ Miss Hala will read your paragraph herself!<span class="ar" dir="rtl">مس هالة هتقرأ البراجراف بنفسها وتقولك رأيها 💜</span></div></div>';
+    return html;
+  }
+  function wireParagraph(){
+    var para=state.exam&&state.exam.paragraph; if(!para) return;
+    var ta=$("paraText"); if(!ta) return;
+    function refresh(){
+      var a=analyzeParagraph(ta.value,para);
+      $("paraCount").textContent=a.sentences+" sentence(s) · "+a.words+" word(s) · guide words "+a.used.length+"/5";
+      $("paraBlock").querySelectorAll(".guideword").forEach(function(chip){
+        chip.classList.toggle("used",a.used.indexOf(chip.getAttribute("data-word"))>=0);
+      });
+    }
+    ta.addEventListener("input",refresh); refresh();
+    $("paraBlock").querySelectorAll(".guideword").forEach(function(chip){
+      chip.addEventListener("click",function(){ speak(chip.getAttribute("data-word")); });
+    });
+    $("paraBlock").querySelectorAll(".starter").forEach(function(chip){
+      chip.addEventListener("click",function(){
+        if(state.locked) return;
+        var v=ta.value;
+        ta.value=(v&&!/\s$/.test(v)?v+" ":v)+chip.getAttribute("data-starter");
+        ta.focus(); refresh();
+      });
+    });
+  }
   function renderStacked(){
     var qs = currentQuestions();
     $("qCount").textContent = qs.length + " questions";
@@ -1003,6 +1112,7 @@
       });
       html += '</div><div class="explainline" id="explain'+qi+'"></div></div>';
     });
+    if (state.exam.paragraph) html += paragraphHtml(state.exam.paragraph, qs.length);
     html += '<button type="button" class="bigbtn" id="submitBtn">Submit 📝<span class="ar">سلّم الامتحان</span></button>'+
       '<p class="hint ar" id="submitHint" dir="rtl"></p><div id="afterSubmit"></div>';
     $("questionCard").innerHTML = html;
@@ -1025,6 +1135,7 @@
         $("progressFill").style.width = (Object.keys(state.answers).length/qs.length*100)+"%";
       });
     });
+    wireParagraph();
     $("submitBtn").addEventListener("click", submitStacked);
   }
   function submitStacked(){
@@ -1036,6 +1147,18 @@
       sfxWrong();
       for (var i=0;i<qs.length;i++){ if (!(i in state.answers)){ $("qblock"+i).scrollIntoView({behavior:"smooth",block:"center"}); break; } }
       return;
+    }
+    var para = state.exam.paragraph;
+    if (para){
+      var pta = $("paraText");
+      if (!pta || !pta.value.trim()){
+        $("submitHint").textContent = "لسه البراجراف يا بطل ✍️ اكتب جملك الأول وبعدين سلّم 💪";
+        sfxWrong();
+        if (pta) pta.scrollIntoView({behavior:"smooth",block:"center"});
+        return;
+      }
+      state.paragraphText = pta.value.trim();
+      state.paragraphAnalysis = analyzeParagraph(state.paragraphText, para);
     }
     state.locked = true; state.score = 0; state.mistakes = [];
     qs.forEach(function(q,qi){
@@ -1051,6 +1174,10 @@
       $("explain"+qi).innerHTML = (correct?"✅ Super! ":"💪 Not quite! ")+
         '<span class="ar" dir="rtl">'+q.explain+'</span>';
     });
+    if (para && state.paragraphAnalysis){
+      $("paraText").disabled = true;
+      $("paraFeedback").innerHTML = paragraphFeedbackHtml(state.paragraphAnalysis, para);
+    }
     $("scoreChip").textContent = "⭐ " + state.score;
     $("progressFill").style.width = "100%";
     if (state.score/qs.length >= 0.7){ sfxFanfare(true); playPraise(PRAISE[praiseIdx % PRAISE.length]); }
@@ -1086,6 +1213,9 @@
       review = '<div class="review"><h3>All correct — nothing to review! 🏆<br><span class="ar">كله صح، مفيش غلطات!</span></h3></div>';
     }
 
+    if (state.exam.paragraph && state.paragraphText){
+      review += '<div class="review"><h3>Your Paragraph ✍️ <span class="ar">البراجراف بتاعك</span></h3><ul><li dir="ltr" style="text-align:left"><b>'+escapeHtml(state.exam.paragraph.topic)+'</b><br>'+escapeHtml(state.paragraphText)+'</li></ul></div>';
+    }
     $("resultCard").innerHTML =
       nameLine+
       '<div class="stars" aria-label="'+starCount+' of 3 stars">'+stars+'</div>'+
@@ -1104,6 +1234,15 @@
       var missed = state.mistakes.length
         ? state.mistakes.map(function(q,i){ return (i+1) + ") " + q.explain; }).join("\n")
         : "لا توجد أخطاء — كله صح 🏆";
+      if (state.exam.paragraph && state.paragraphText && state.paragraphAnalysis){
+        var pa = state.paragraphAnalysis;
+        missed += "\n\n✍️ Paragraph — البراجراف:\nTopic: "+state.exam.paragraph.topic+
+          "\nGuide words: "+state.exam.paragraph.words.map(function(w){return w.en;}).join(", ")+
+          "\n"+state.paragraphText+
+          "\n[Sentences: "+pa.sentences+" · Words: "+pa.words+" · Guide words used: "+pa.used.length+"/5"+
+          (pa.missing.length?" · Not used: "+pa.missing.join(", "):"")+
+          " · Capital start: "+(pa.startsCapital?"yes":"no")+" · Full stop: "+(pa.endsStop?"yes":"no")+"]";
+      }
       recordEvent({ student_name:state.name, student_group:state.student.group,
         event_type:"result", exam_name:state.exam ? state.exam.title : null,
         score:state.score, total:total, stars:starCount, missed:missed
@@ -1205,7 +1344,13 @@
               html += '<li>🏆 '+escapeHtml(r.student_name || "")+' — '+(r.score!=null?r.score:"؟")+' / '+(r.total!=null?r.total:"؟")+
                 ' · '+'⭐'.repeat(r.stars||0)+
                 '<span class="when">'+escapeHtml(r.student_group||"")+' · '+escapeHtml(r.when_text||"")+'</span>'+
-                (r.missed ? '<span class="missed">غلط في:\n'+escapeHtml(r.missed)+'</span>' : '')+'</li>';
+                (function(){
+                  if (!r.missed) return '';
+                  var parts = String(r.missed).split("\n\n✍️ Paragraph");
+                  var out = '<span class="missed">غلط في:\n'+escapeHtml(parts[0])+'</span>';
+                  if (parts.length>1) out += '<span class="para">✍️ Paragraph'+escapeHtml(parts.slice(1).join("\n\n✍️ Paragraph"))+'</span>';
+                  return out;
+                })()+'</li>';
             } else {
               html += '<li>🚪 '+escapeHtml(r.student_name || "")+' دخل الموقع'+
                 '<span class="when">'+escapeHtml(r.student_group||"")+' · '+escapeHtml(r.when_text||"")+'</span></li>';
