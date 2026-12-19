@@ -587,8 +587,8 @@
       var wrong1=parts.slice().reverse().join(" ")+"."; var wrong2=parts.slice(1).concat(parts[0]).join(" ")+".";
       var wrong3=parts.length>2?([parts[1],parts[0]].concat(parts.slice(2)).join(" ")+"."):(s+" now.");
       return {type:"Rearrange 🔀",ar:"رتّب الكلمات واختار الجملة الصح: "+parts.slice().reverse().join(" / "),options:opts4(s+".",[wrong1,wrong2,wrong3]),explain:pick(unit.s,seed)[0]+" = "+pick(unit.s,seed)[1]}; }
-    if(kind==="translate"){ var s2=pick(unit.s,seed);
-      if(seed%2) return {type:"Translate ✍️",ar:"ترجم الجملة إلى الإنجليزية",text:s2[1],textAr:true,options:opts4(s2[0],[pick(unit.s,seed+1)[0],pick(unit.s,seed+2)[0],pick(unit.s,seed+3)[0]]),explain:s2[0]+" = "+s2[1]};
+    if(kind==="translateAr"||kind==="translateEn"||kind==="translate"){ var s2=pick(unit.s,seed);
+      if(kind==="translateAr"||(kind==="translate"&&seed%2)) return {type:"Translate ✍️",ar:"ترجم الجملة إلى الإنجليزية",text:s2[1],textAr:true,options:opts4(s2[0],[pick(unit.s,seed+1)[0],pick(unit.s,seed+2)[0],pick(unit.s,seed+3)[0]]),explain:s2[0]+" = "+s2[1]};
       return {type:"Translate ✍️",ar:"ترجم الجملة إلى العربية",text:s2[0],options:opts4(s2[1],[pick(unit.s,seed+1)[1],pick(unit.s,seed+2)[1],pick(unit.s,seed+3)[1]]),explain:s2[0]+" = "+s2[1]}; }
     if(kind==="grammar"){ var gk=seed%4;
       if(gk===0) return {type:"Circle the Correct Word ⭕",ar:"اختار a ولا an",text:"___ "+w[0]+" "+w[1],options:opts4(aAn(w[0]),[aAn(w[0])==="a"?"an":"a","am","are"]),explain:aAn(w[0])+" "+w[0]};
@@ -597,12 +597,13 @@
       return {type:"Singular/Plural 🔢",ar:"اختار الجمع الصح",text:"one "+w[0]+" → two _____",options:opts4(plural(w[0]),[w[0],w[0]+"ing",w[0]+"ed"]),explain:"two "+plural(w[0])}; }
     return unitQ(unit,"look",seed);
   }
+  /* Every exam: sentence translation BOTH ways (Arabic→English x2, English→Arabic x2, formal Arabic) */
   var EXAM_PLANS=[
-    {name:"Exam 1 · Listen & Words 🎧",ar:"استماع وكلمات",mix:[["listen",5],["look",5],["match",3],["missing",3],["foundation",4]]},
-    {name:"Exam 2 · Grammar & Questions 💬",ar:"قواعد وإجابة أسئلة",mix:[["qa",6],["grammar",6],["sentencePic",4],["foundation",4]]},
-    {name:"Exam 3 · Read & Match 📖",ar:"قراءة وتوصيل",mix:[["look",5],["match",5],["sentencePic",5],["foundation",5]]},
-    {name:"Exam 4 · Writing ✍️",ar:"كتابة وترجمة",mix:[["missing",5],["rearrange",5],["translate",5],["foundation",5]]},
-    {name:"Exam 5 · Mixed Challenge 🏆",ar:"تحدي شامل",mix:[["listen",3],["qa",4],["grammar",3],["missing",2],["rearrange",2],["translate",2],["foundation",4]]}
+    {name:"Exam 1 · Listen & Words 🎧",ar:"استماع وكلمات وترجمة",mix:[["listen",4],["look",4],["match",2],["missing",2],["foundation",4],["translateAr",2],["translateEn",2]]},
+    {name:"Exam 2 · Grammar & Questions 💬",ar:"قواعد وإجابة أسئلة وترجمة",mix:[["qa",5],["grammar",5],["sentencePic",3],["foundation",3],["translateAr",2],["translateEn",2]]},
+    {name:"Exam 3 · Read & Match 📖",ar:"قراءة وتوصيل وترجمة",mix:[["look",4],["match",4],["sentencePic",4],["foundation",4],["translateAr",2],["translateEn",2]]},
+    {name:"Exam 4 · Writing ✍️",ar:"كتابة وترجمة",mix:[["missing",5],["rearrange",5],["foundation",6],["translateAr",2],["translateEn",2]]},
+    {name:"Exam 5 · Mixed Challenge 🏆",ar:"تحدي شامل وترجمة",mix:[["listen",2],["qa",3],["grammar",2],["missing",2],["rearrange",2],["foundation",5],["translateAr",2],["translateEn",2]]}
   ];
   GENERATED_UNITS.forEach(function(unit,ui){
     EXAM_PLANS.forEach(function(plan,ei){
