@@ -684,6 +684,14 @@
      and replace SHARED_CODE_HASH. To add a known student, add one
      {name, group} line to ROSTER (no new code needed). */
   var SHARED_CODE_HASH = "01f8a836387ea41d6c38eb62f285b6b9d2e8d7eabaeaa842459ec3db4dfc6b9a";
+  /* Guest/trial code: separate fixed code for new trial students.
+     One-time entry per device (localStorage flag) and one exam in
+     that session. Shown to Hala in the teacher dashboard only.
+     Note: on a static page this is obfuscation, not strong security. */
+  var GUEST_CODE = "3094";
+  var GUEST_CODE_HASH = "3c79d91cae6347f8c3c27451850a01dce3cce9645fab6c55c50f435eb2c1a068";
+  var GUEST_GROUP = "زائر تجريبي 🎟️ Guest trial";
+  var GUEST_USED_KEY = "missHalaGuestTrialUsed";
   var ROSTER = [
     {name:"يوسف سامي باشا", group:"تأسيس — السبت والثلاثاء ٣ عصرًا"},
     {name:"سجدة", group:"تأسيس — السبت والثلاثاء ٣ عصرًا"},
@@ -772,7 +780,7 @@
       }).catch(function(){ return ""; });
   }
 
-  var state = { name:"", student:null, exam:null, idx:0, score:0, locked:false, mistakes:[], resultSent:false };
+  var state = { name:"", student:null, exam:null, idx:0, score:0, locked:false, mistakes:[], resultSent:false, guest:false, guestExamStarted:false };
 
   var $ = function(id){ return document.getElementById(id); };
 
@@ -943,20 +951,32 @@
     /* One shared code for all students. The typed name is free text
        (no name list is shown) and is displayed/recorded; the group
        is inferred only if the typed name matches the internal roster. */
-    codeHash("shared-students", code).then(function(hash){
+    Promise.all([codeHash("shared-students", code), codeHash("guest-trial", code)]).then(function(hashes){
       $("loginBtn").disabled = false;
-      if (!hash || hash !== SHARED_CODE_HASH){
+      var isStudent = hashes[0] && hashes[0] === SHARED_CODE_HASH;
+      var isGuest = !isStudent && hashes[1] && hashes[1] === GUEST_CODE_HASH;
+      if (!isStudent && !isGuest){
         gateFail("الكود غلط يا بطل، جرّب تاني أو اسأل مس هالة 🙏");
         $("studentCode").value = ""; $("studentCode").focus();
         return;
+      }
+      if (isGuest){
+        var used = null;
+        try{ used = localStorage.getItem(GUEST_USED_KEY); }catch(e){}
+        if (used){
+          gateFail("الكود التجريبي اتستخدم قبل كده على الجهاز ده 🎟️ كلم مس هالة عشان تكمل معاها 💜");
+          $("studentCode").value = ""; $("studentCode").focus();
+          return;
+        }
+        try{ localStorage.setItem(GUEST_USED_KEY, JSON.stringify({name:typedName, at:new Date().toISOString()})); }catch(e){}
       }
       $("gateError").classList.remove("show");
       $("studentCode").value = "";
       var norm = function(t){ return t.trim().replace(/\s+/g," ").replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي"); };
       var known = null;
       ROSTER.forEach(function(r){ if (norm(r.name) === norm(typedName)) known = r; });
-      var student = { name:typedName, group: known ? known.group : "" };
-      state = { name:typedName, student:student, exam:null, idx:0, score:0, locked:false, mistakes:[], resultSent:false };
+      var student = { name:typedName, group: isGuest ? GUEST_GROUP : (known ? known.group : "") };
+      state = { name:typedName, student:student, exam:null, idx:0, score:0, locked:false, mistakes:[], resultSent:false, guest:isGuest, guestExamStarted:false };
       recordEvent({ student_name:typedName, student_group:student.group,
         event_type:"entry", exam_name:null,
         score:null, total:null, stars:null, missed:null });
@@ -966,7 +986,7 @@
 
   var hubFilter = "All";
   function openHub(){
-    $("hubHello").textContent = "Hello, " + state.name + "! 🦸";
+    $("hubHello").textContent = "Hello, " + state.name + "! 🦸" + (state.guest ? " 🎟️ Trial — اختار امتحان واحد تجريبي" : "");
     var cats = ["All","Foundation","Grade 1","Grade 2"];
     var html = '<div class="tabs" role="tablist">' + cats.map(function(c){
       return '<button type="button" class="tab'+(hubFilter===c?' on':'')+'" data-cat="'+c+'">'+c+'</button>';
@@ -1003,6 +1023,13 @@
   }
   function startExam(){
     if (!state.student || !state.exam) { show("startScreen"); return; }
+    if (state.guest && state.guestExamStarted){
+      sfxWrong();
+      openHub();
+      $("hubHello").textContent = "خلصت امتحانك التجريبي يا بطل 🎟️ كلم مس هالة عشان تكمل 💜";
+      return;
+    }
+    if (state.guest) state.guestExamStarted = true;
     state.idx = 0; state.score = 0; state.locked = false;
     state.mistakes = []; state.resultSent = false; state.answers = {};
     state.paragraphText = ""; state.paragraphAnalysis = null;
@@ -1320,7 +1347,8 @@
         : res.source === "local-fallback"
           ? "مش قادرين نوصل لقاعدة البيانات دلوقتي، فاللي ظاهر هنا محفوظ على الجهاز ده بس. جرّبي زرار التحديث بعد شوية."
           : "اللي ظاهر هنا محفوظ على الجهاز ده بس.";
-      var html = '<p class="dashnote ar" dir="rtl">'+sourceNote+'</p>'+
+      var html = '<div class="dashnote ar" dir="rtl">🎟️ كود الزائر التجريبي: <b dir="ltr" style="font-size:26px;letter-spacing:.2em">'+GUEST_CODE+'</b><br>ابعتية للطلاب الجداد للتجربة — دخول مرة واحدة من كل جهاز وامتحان واحد بس. كود طلابك ثابت زي ما هو من غير تغيير ✅</div>'+
+        '<p class="dashnote ar" dir="rtl">'+sourceNote+'</p>'+
         '<div class="dashstats" dir="rtl">'+
           '<div class="stat"><b>'+enteredNames.length+'</b><span>طالب دخل</span></div>'+
           '<div class="stat"><b>'+results.length+'</b><span>نتيجة امتحان</span></div>'+
@@ -1341,7 +1369,7 @@
           html += '<h3 class="ar" dir="rtl" style="text-align:right;margin:16px 0 8px">'+escapeHtml(title)+'</h3><ul class="entrylist" dir="rtl">';
           groups[title].forEach(function(r){
             if (r.event_type === "result"){
-              html += '<li>🏆 '+escapeHtml(r.student_name || "")+' — '+(r.score!=null?r.score:"؟")+' / '+(r.total!=null?r.total:"؟")+
+              html += '<li>'+(String(r.student_group||"").indexOf("Guest")>=0 ? '🎟️🏆 ' : '🏆 ')+escapeHtml(r.student_name || "")+' — '+(r.score!=null?r.score:"؟")+' / '+(r.total!=null?r.total:"؟")+
                 ' · '+'⭐'.repeat(r.stars||0)+
                 '<span class="when">'+escapeHtml(r.student_group||"")+' · '+escapeHtml(r.when_text||"")+'</span>'+
                 (function(){
@@ -1352,7 +1380,7 @@
                   return out;
                 })()+'</li>';
             } else {
-              html += '<li>🚪 '+escapeHtml(r.student_name || "")+' دخل الموقع'+
+              html += '<li>'+(String(r.student_group||"").indexOf("Guest")>=0 ? '🎟️ ' : '🚪 ')+escapeHtml(r.student_name || "")+' دخل الموقع'+
                 '<span class="when">'+escapeHtml(r.student_group||"")+' · '+escapeHtml(r.when_text||"")+'</span></li>';
             }
           });
