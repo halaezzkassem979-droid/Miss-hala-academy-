@@ -800,7 +800,9 @@
     [praiseAudio, tileAudio, activePlayer].forEach(function(a){
       if (a && a !== except) stopEl(a);
     });
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    // NOTE: do not speechSynthesis.cancel() here — cancel() immediately
+    // before speak() silently kills the next utterance on Android Chrome.
+    // speak() manages the TTS queue itself.
   }
   function playEl(a){
     var pr;
@@ -820,8 +822,8 @@
     return actx;
   }
   document.addEventListener("pointerdown", ensureCtx, false);
-  function tone(freq, delay, dur, type, vol, slideTo){
-    if (!funSounds) return;
+  function tone(freq, delay, dur, type, vol, slideTo, force){
+    if (!funSounds && !force) return;
     var ctx = ensureCtx(); if (!ctx) return;
     var t = ctx.currentTime + delay;
     var o = ctx.createOscillator(), g = ctx.createGain();
@@ -863,32 +865,107 @@
     playEl(praiseAudio);
   }
 
-  // Device speech only as a last-resort fallback if a clip cannot play
-  function speak(word){
-    if (!("speechSynthesis" in window)) return false;
-    try{
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(word);
-      u.lang = "en-US"; u.rate = 0.72; u.pitch = 1.1;
-      var voices = window.speechSynthesis.getVoices();
-      for (var i=0;i<voices.length;i++){
-        if (/en[-_]US/i.test(voices[i].lang)) { u.voice = voices[i]; break; }
-      }
-      window.speechSynthesis.speak(u);
-      return true;
-    }catch(e){ return false; }
+  /* ---------- Device speech (Listen questions) ----------
+     Android Chrome pitfalls handled here:
+     - cancel() immediately before speak() can silence the utterance,
+       so we only cancel when something is actually speaking/pending
+       and then wait a beat before speaking.
+     - getVoices() is often empty until voiceschanged fires.
+     - The utterance must stay referenced or Chrome may GC it mid-speech.
+     - speechSynthesis can get stuck in a paused state: resume() first.
+     - If nothing actually starts (no onstart, not speaking), retry once
+       with the default voice, then fall back to beep + showing the word
+       in that question so the child is never stuck with silence. */
+  var ttsVoices = [], ttsUtter = null, ttsToken = 0;
+  function loadVoices(){
+    try{ ttsVoices = window.speechSynthesis.getVoices() || []; }catch(e){}
+    return ttsVoices;
   }
-  if ("speechSynthesis" in window) { window.speechSynthesis.getVoices(); }
-
-  // Only if the recorded clip itself cannot play: device voice, else show the word
-  function fallbackListen(q){
-    if (!speak(q.listen)){
-      var slot = document.querySelector(".listen");
-      if (slot && !slot.querySelector(".listenword")){
-        var s = document.createElement("span");
-        s.className = "listenword"; s.textContent = q.listen;
-        slot.appendChild(s);
+  if ("speechSynthesis" in window){
+    loadVoices();
+    try{ window.speechSynthesis.onvoiceschanged = loadVoices; }catch(e){}
+    // Warm up voices inside the first user gesture.
+    document.addEventListener("pointerdown", function warm(){
+      loadVoices();
+      try{ if (window.speechSynthesis.paused) window.speechSynthesis.resume(); }catch(e){}
+      document.removeEventListener("pointerdown", warm, false);
+    }, false);
+  }
+  function pickVoice(){
+    var vs = loadVoices(), i;
+    var tests = [
+      function(v){ return /^en[-_]US/i.test(v.lang) && v.localService; },
+      function(v){ return /^en[-_]US/i.test(v.lang); },
+      function(v){ return /^en/i.test(v.lang) && v.localService; },
+      function(v){ return /^en/i.test(v.lang); }
+    ];
+    for (var t=0;t<tests.length;t++)
+      for (i=0;i<vs.length;i++) if (tests[t](vs[i])) return vs[i];
+    return null;
+  }
+  function speak(word, onFail, onEnd){
+    if (!("speechSynthesis" in window) || !word){ if (onFail) onFail(); return false; }
+    var ss = window.speechSynthesis;
+    var token = ++ttsToken, attemptNo = 0, retried = false, finished = false;
+    function done(){ if (!finished){ finished = true; if (onEnd) onEnd(); } }
+    function fail(){
+      if (token !== ttsToken || finished) return;
+      if (!retried){
+        retried = true;
+        try{ ss.cancel(); }catch(e){}
+        setTimeout(function(){ if (token === ttsToken && !finished) attempt(false); }, 150);
+        return;
       }
+      finished = true;
+      if (onFail) onFail();
+    }
+    function attempt(useVoice){
+      var myAttempt = ++attemptNo, started = false;
+      try{
+        if (ss.paused) ss.resume();
+        // Say it twice, like Miss Hala does in class; also makes a
+        // too-short utterance less likely to be dropped.
+        var u = new SpeechSynthesisUtterance(word + ". " + word + ".");
+        u.lang = "en-US"; u.rate = 0.8; u.pitch = 1.05; u.volume = 1;
+        if (useVoice){
+          var v = pickVoice();
+          if (v){ u.voice = v; if (v.lang) u.lang = v.lang; }
+        }
+        ttsUtter = u; // keep referenced (Chrome GC bug)
+        u.onstart = function(){ if (token === ttsToken) started = true; };
+        u.onend = function(){ if (token === ttsToken) done(); };
+        u.onerror = function(e){
+          if (token !== ttsToken) return;
+          if (e && (e.error === "interrupted" || e.error === "canceled")) return;
+          fail();
+        };
+        ss.speak(u);
+        if (ss.paused) ss.resume();
+        setTimeout(function(){
+          if (token !== ttsToken || myAttempt !== attemptNo || finished || started) return;
+          if (ss.speaking || ss.pending) return; // it is playing, onstart just didn't fire
+          fail();
+        }, 1500);
+      }catch(e){ fail(); }
+    }
+    if (ss.speaking || ss.pending){
+      try{ ss.cancel(); }catch(e){}
+      setTimeout(function(){ if (token === ttsToken && !finished) attempt(true); }, 150);
+    } else {
+      attempt(true); // synchronous inside the tap handler = user gesture
+    }
+    return true;
+  }
+  // TTS truly unavailable: beep so the tap clearly registered, and show
+  // the word inside THIS question (stacked layout: not the first .listen).
+  function listenFallback(btn, word){
+    tone(880, 0, 0.18, "sine", 0.12, null, true);
+    tone(880, 0.25, 0.18, "sine", 0.12, null, true);
+    var slot = btn && btn.parentElement;
+    if (slot && !slot.querySelector(".listenword")){
+      var s = document.createElement("span");
+      s.className = "listenword"; s.textContent = word;
+      slot.appendChild(s);
     }
   }
 
@@ -902,19 +979,13 @@
   }).join("");
   $("wordBank").querySelectorAll(".word").forEach(function(btn){
     btn.addEventListener("click", function(){
-      pauseOthers(tileAudio);
       document.querySelectorAll(".word.playing").forEach(function(b){ b.classList.remove("playing"); });
       btn.classList.add("playing");
-      var src = WORD_AUDIO[btn.getAttribute("data-word")];
-      if (src) {
-        tileAudio.src = src;
-        try{ tileAudio.currentTime = 0; }catch(e){}
-        tileAudio.onended = function(){ btn.classList.remove("playing"); };
-        if (!playEl(tileAudio)) { btn.classList.remove("playing"); speak(btn.getAttribute("data-word")); }
-      } else {
-        speak(btn.getAttribute("data-word"));
-        setTimeout(function(){ btn.classList.remove("playing"); }, 900);
-      }
+      var word = btn.getAttribute("data-word");
+      speak(word,
+        function(){ btn.classList.remove("playing"); listenFallback(btn, word); },
+        function(){ btn.classList.remove("playing"); });
+      setTimeout(function(){ btn.classList.remove("playing"); }, 4000);
     });
   });
   }
@@ -1127,7 +1198,6 @@
       if (q.pic) html += '<div class="qpic" aria-hidden="true">'+q.pic+'</div>';
       if (q.listen){
         html += '<div class="listen"><button type="button" class="listenbtn" data-listen="'+qi+'">🔊 Listen <span class="ar">اسمع</span></button>';
-        if (!q.speakListen) html += '<div class="soundbar"><span class="soundbar-label">🔊 Press play <span class="ar" dir="rtl">دوس تشغيل</span></span><audio controls preload="auto" src="'+WORD_AUDIO[q.listen]+'"></audio></div>';
         html += '</div>';
       }
       html += '<div class="options'+(isPics?' pics':'')+(opts.length===2?' single':'')+'">';
@@ -1147,8 +1217,13 @@
     $("questionCard").querySelectorAll("[data-listen]").forEach(function(btn){
       btn.addEventListener("click", function(){
         var q = qs[Number(btn.getAttribute("data-listen"))];
-        if (q.speakListen) speak(q.listen);
-        else { var a=btn.parentElement.querySelector("audio"); if(a){ try{a.currentTime=0;}catch(e){} var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){ speak(q.listen); }); } }
+        var orig = btn.innerHTML;
+        btn.innerHTML = '🔊 Listening… <span class="ar">اسمع</span>';
+        var restore = function(){ btn.innerHTML = orig; };
+        speak(q.listen,
+          function(){ restore(); listenFallback(btn, q.listen); },
+          restore);
+        setTimeout(restore, 5000);
       });
     });
     $("questionCard").querySelectorAll(".opt").forEach(function(btn){
