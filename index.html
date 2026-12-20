@@ -683,7 +683,8 @@
        hashlib.pbkdf2_hmac("sha256", b"CODE", b"miss-hala-short-u:shared-students", 200000).hex()
      and replace SHARED_CODE_HASH. To add a known student, add one
      {name, group} line to ROSTER (no new code needed). */
-  var SHARED_CODE_HASH = "01f8a836387ea41d6c38eb62f285b6b9d2e8d7eabaeaa842459ec3db4dfc6b9a";
+  var SHARED_CODE = "5265";
+  var SHARED_CODE_HASH = "e14f73b91ccc72854981664b67b8641886c40c7f6e7a928710bfacfde659515d";
   /* Guest/trial code: separate fixed code for new trial students.
      One-time entry per device (localStorage flag) and one exam in
      that session. Shown to Hala in the teacher dashboard only.
@@ -1347,7 +1348,7 @@
         : res.source === "local-fallback"
           ? "مش قادرين نوصل لقاعدة البيانات دلوقتي، فاللي ظاهر هنا محفوظ على الجهاز ده بس. جرّبي زرار التحديث بعد شوية."
           : "اللي ظاهر هنا محفوظ على الجهاز ده بس.";
-      var html = '<div class="dashnote ar" dir="rtl">🎟️ كود الزائر التجريبي: <b dir="ltr" style="font-size:26px;letter-spacing:.2em">'+GUEST_CODE+'</b><br>ابعتية للطلاب الجداد للتجربة — دخول مرة واحدة من كل جهاز وامتحان واحد بس. كود طلابك ثابت زي ما هو من غير تغيير ✅</div>'+
+      var html = '<div class="dashnote ar" dir="rtl">🔐 كود طلابك الثابت: <b dir="ltr" style="font-size:26px;letter-spacing:.2em">'+SHARED_CODE+'</b><br>🎟️ كود الطالب الجديد / الزائر التجريبي: <b dir="ltr" style="font-size:26px;letter-spacing:.2em">'+GUEST_CODE+'</b><br>كود الطلاب ابعتية لطلابك بس، وكود الجديد للتجربة — دخول مرة واحدة من كل جهاز وامتحان واحد بس ✅</div>'+
         '<p class="dashnote ar" dir="rtl">'+sourceNote+'</p>'+
         '<div class="dashstats" dir="rtl">'+
           '<div class="stat"><b>'+enteredNames.length+'</b><span>طالب دخل</span></div>'+
