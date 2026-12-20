@@ -820,6 +820,7 @@
   WORDS.forEach(function(w){ WORD_AUDIO[w.en] = "assets/audio/" + w.en + ".mp3"; });
 
   var funSounds = true;               // chimes + spoken praise (word clips always play)
+  var ttsToken = 0;                   // bumped to invalidate stale TTS callbacks
   var praiseAudio = new Audio(); praiseAudio.preload = "auto";
   var tileAudio = new Audio(); tileAudio.preload = "auto";
   var activePlayer = null;            // visible <audio> bar in the current question
@@ -833,6 +834,19 @@
     // NOTE: do not speechSynthesis.cancel() here — cancel() immediately
     // before speak() silently kills the next utterance on Android Chrome.
     // speak() manages the TTS queue itself.
+  }
+  /* Audio ownership (Hala's rule): tapping anywhere else on the page
+     must NOT stop praise / sad / Listen audio. Nothing here is hooked
+     to general taps — the pointerdown handler only unlocks/resumes the
+     AudioContext. Audio is replaced ONLY by a new answer's feedback or
+     a new Listen/word tap (speak/playShortU/playPraise below), or by
+     the explicit sound toggle / replay buttons. */
+  function stopSpeech(){
+    ttsToken++;               /* invalidate pending TTS retries/callbacks */
+    try{ if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
+    if (typeof shortUPlayer !== "undefined" && shortUPlayer){
+      try{ shortUPlayer.pause(); }catch(e){}
+    }
   }
   function playEl(a){
     var pr;
@@ -901,6 +915,7 @@
   function instantCorrectFeedback(){
     if (!funSounds) return null;
     ensureCtx();
+    stopSpeech();             /* new answer replaces Listen audio */
     sfxCorrect();
     var p = PRAISE[praiseIdx % PRAISE.length];
     praiseIdx++;
@@ -910,6 +925,8 @@
   function instantWrongFeedback(){
     if (!funSounds) return;
     ensureCtx();
+    stopSpeech();             /* new answer replaces Listen audio */
+    pauseOthers(null);        /* and any praise clip still playing */
     sfxWrong();
   }
   function sfxFanfare(big){
@@ -943,7 +960,7 @@
      - If nothing actually starts (no onstart, not speaking), retry once
        with the default voice, then fall back to beep + showing the word
        in that question so the child is never stuck with silence. */
-  var ttsVoices = [], ttsUtter = null, ttsToken = 0;
+  var ttsVoices = [], ttsUtter = null;
   function loadVoices(){
     try{ ttsVoices = window.speechSynthesis.getVoices() || []; }catch(e){}
     return ttsVoices;
@@ -978,6 +995,7 @@
   var shortUPlayer = null;
   function playShortU(onFail, onEnd){
     try{
+      pauseOthers(null);      /* replaces praise/tile clips */
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       if (shortUPlayer){ try{ shortUPlayer.pause(); }catch(e){} }
       var a = new Audio(SHORT_U_AUDIO);
@@ -992,6 +1010,7 @@
     }catch(e){ if (onFail) onFail(); return false; }
   }
   function speak(word, onFail, onEnd){
+    pauseOthers(null);        /* new Listen replaces praise/tile clips */
     if (word && /^(u|uh)$/i.test(String(word).trim())) return playShortU(onFail, onEnd);
     if (!("speechSynthesis" in window) || !word){ if (onFail) onFail(); return false; }
     var ss = window.speechSynthesis;
