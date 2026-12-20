@@ -97,6 +97,14 @@
   .tab{font:inherit;font-weight:900;cursor:pointer;border:3px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:10px 16px}
   .tab.on{background:var(--purple);color:#fff;border-color:var(--purple)}
   .grouphead{font-size:20px;font-weight:900;margin:18px 0 4px;color:var(--ink)}
+  .unitgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:6px}
+  .unitcard{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:pointer;font:inherit;color:var(--ink);background:var(--bg);border:3px solid var(--line);border-radius:24px;padding:18px 12px;min-height:150px}
+  .unitcard:hover{border-color:var(--purple)}
+  .unitcard .icon{font-size:52px;line-height:1.1}
+  .unitcard .t{font-size:19px;font-weight:900;line-height:1.25}
+  .unitcard .d{color:var(--muted);font-weight:800;font-size:14px}
+  .backbtn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:900;cursor:pointer;border:3px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:10px 18px;min-height:48px;margin:6px 0 12px}
+  .backbtn:hover{border-color:var(--purple)}
   .grouphead .ar{display:block;font-size:14px;color:var(--muted)}
   .qblock{border:3px solid var(--line);border-radius:22px;padding:16px;margin:14px 0;background:var(--bg)}
   .opt.selected{border-color:var(--purple);background:#efe6ff}
@@ -273,7 +281,7 @@
   <section id="hubScreen" hidden>
     <div class="card">
       <h2 id="hubHello">My Exams 📝</h2>
-      <p class="h2ar ar" dir="rtl">امتحاناتي — اختار امتحان وابدأ</p>
+      <p class="h2ar ar" dir="rtl" id="hubSub">امتحاناتي — اختار الوحدة الأول</p>
       <div class="examlist" id="examList"></div>
     </div>
   </section>
@@ -1057,27 +1065,61 @@
   }
 
   var hubFilter = "All";
+  var hubUnit = null; /* selected unit group; null = unit cards view */
   function openHub(){
     $("hubHello").textContent = "Hello, " + state.name + "! 🦸" + (state.guest ? " 🎟️ Trial — اختار امتحان واحد تجريبي" : "");
     var cats = ["All","Foundation","Grade 1","Grade 2"];
     var html = '<div class="tabs" role="tablist">' + cats.map(function(c){
       return '<button type="button" class="tab'+(hubFilter===c?' on':'')+'" data-cat="'+c+'">'+c+'</button>';
     }).join("") + '</div>';
-    var lastGroup = "";
-    EXAMS.forEach(function(ex,i){
-      if (hubFilter!=="All" && ex.cat!==hubFilter) return;
-      var g = ex.group || ex.cat || "";
-      if (g && g!==lastGroup){ html += '<div class="grouphead">'+g+'</div>'; lastGroup=g; }
-      html += '<button type="button" class="examcard" data-exam="'+i+'">'+
-        '<span class="icon" aria-hidden="true">'+ex.icon+'</span>'+
-        '<span><span class="t">'+ex.title+'</span>'+
-        '<span class="d ar" dir="rtl">'+ex.desc+' · '+ex.questions.length+' سؤال'+(ex.paragraph?' + براجراف ✍️':'')+'</span></span>'+
-        '<span class="go" aria-hidden="true">➡️</span></button>';
-    });
+    if (!hubUnit){
+      /* Level 1: one tappable card/icon per unit */
+      $("hubSub").textContent = "امتحاناتي — اختار الوحدة الأول 👇";
+      var units = [], seen = {};
+      EXAMS.forEach(function(ex){
+        if (hubFilter!=="All" && ex.cat!==hubFilter) return;
+        var g = ex.group || ex.cat || "";
+        if (!seen[g]){ seen[g]={group:g,cat:ex.cat,icon:ex.icon,count:0}; units.push(seen[g]); }
+        seen[g].count++;
+      });
+      var lastCat = "";
+      units.forEach(function(u){
+        if (hubFilter==="All" && u.cat!==lastCat){
+          if (lastCat) html += '</div>';
+          html += '<div class="grouphead">'+u.cat+'</div><div class="unitgrid">';
+          lastCat = u.cat;
+        } else if (!lastCat && hubFilter!=="All"){
+          html += '<div class="unitgrid">'; lastCat = u.cat;
+        }
+        html += '<button type="button" class="unitcard" data-unit="'+u.group.replace(/"/g,"&quot;")+'">'+
+          '<span class="icon" aria-hidden="true">'+u.icon+'</span>'+
+          '<span class="t">'+u.group+'</span>'+
+          '<span class="d ar" dir="rtl">'+u.count+' امتحان — دوس عشان تفتح 👆</span></button>';
+      });
+      if (units.length) html += '</div>';
+    } else {
+      /* Level 2: the selected unit's exams, with a back button */
+      $("hubSub").textContent = "اختار امتحان وابدأ يا بطل 🚀";
+      html += '<button type="button" class="backbtn" id="unitBackBtn">⬅️ رجوع للوحدات</button>';
+      html += '<div class="grouphead">'+hubUnit+'</div>';
+      EXAMS.forEach(function(ex,i){
+        if ((ex.group || ex.cat || "") !== hubUnit) return;
+        html += '<button type="button" class="examcard" data-exam="'+i+'">'+
+          '<span class="icon" aria-hidden="true">'+ex.icon+'</span>'+
+          '<span><span class="t">'+ex.title+'</span>'+
+          '<span class="d ar" dir="rtl">'+ex.desc+' · '+ex.questions.length+' سؤال'+(ex.paragraph?' + براجراف ✍️':'')+'</span></span>'+
+          '<span class="go" aria-hidden="true">➡️</span></button>';
+      });
+    }
     $("examList").innerHTML = html;
     $("examList").querySelectorAll(".tab").forEach(function(btn){
-      btn.addEventListener("click", function(){ sfxPop(); hubFilter=btn.getAttribute("data-cat"); openHub(); });
+      btn.addEventListener("click", function(){ sfxPop(); hubFilter=btn.getAttribute("data-cat"); hubUnit=null; openHub(); });
     });
+    $("examList").querySelectorAll(".unitcard").forEach(function(btn){
+      btn.addEventListener("click", function(){ sfxPop(); hubUnit=btn.getAttribute("data-unit"); openHub(); window.scrollTo(0,0); });
+    });
+    var back = $("unitBackBtn");
+    if (back) back.addEventListener("click", function(){ sfxPop(); hubUnit=null; openHub(); window.scrollTo(0,0); });
     $("examList").querySelectorAll(".examcard").forEach(function(btn){
       btn.addEventListener("click", function(){
         sfxPop();
