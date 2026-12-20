@@ -237,6 +237,13 @@
   .review li{background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:10px 14px;font-weight:800;font-size:16px}
   .review li b{color:var(--mint)}
   .review li .ar{color:var(--muted);font-weight:700;font-size:14px}
+  .mistake-wrong{color:#c92a3a !important;text-decoration:line-through;text-decoration-thickness:2px}
+  .mistake-right{color:var(--mint) !important}
+  @media (prefers-color-scheme:dark){.mistake-wrong{color:#ffb3ba !important}}
+  .mistake-why{color:var(--muted);font-weight:700;font-size:15px;margin-top:4px}
+  .mistake-q{color:var(--purple);font-weight:900;margin-bottom:4px}
+  .mistakepic{font-size:30px;line-height:1.1;vertical-align:middle}
+  .mistakepic svg{width:64px;height:auto;vertical-align:middle}
   @media (max-width:420px){
     .options{grid-template-columns:1fr}
     .options.pics{grid-template-columns:1fr 1fr}
@@ -1211,6 +1218,88 @@
     html+='<div id="paraFeedback"></div></div>';
     return html;
   }
+
+  /* ===== Mistake review helpers: «غلطتك: X · الصح: Y» ===== */
+  function optionLabelText(o){
+    if (!o) return "—";
+    if (o.pic) return o.pic.indexOf("<svg")===0 ? "صورة" : o.pic;
+    return o.txt + (o.ar ? " ("+o.ar+")" : "");
+  }
+  function optionLabelHtml(o){
+    if (!o) return "—";
+    if (o.pic) return '<span class="mistakepic">'+o.pic+'</span>';
+    return escapeHtml(o.txt) + (o.ar ? ' <span class="ar">('+escapeHtml(o.ar)+')</span>' : "");
+  }
+  function questionPromptHtml(q){
+    if (q.listen) return "🎧 "+escapeHtml(q.listen);
+    if (q.text) return escapeHtml(q.text);
+    if (q.pic) return '<span class="mistakepic">'+q.pic+'</span>';
+    return escapeHtml(q.type||"");
+  }
+  function questionPromptText(q){
+    if (q.listen) return "🎧 "+q.listen;
+    if (q.text) return q.text;
+    if (q.pic) return q.pic.indexOf("<svg")===0 ? "🖼️ صورة" : "🖼️ "+q.pic;
+    return q.type||"";
+  }
+  function editDistance(a,b){
+    var m=a.length,n=b.length,d=[],i,j;
+    for(i=0;i<=m;i++){ d.push([i]); }
+    for(j=1;j<=n;j++){ d[0].push(j); }
+    for(i=1;i<=m;i++) for(j=1;j<=n;j++){
+      var cost=a[i-1]===b[j-1]?0:1;
+      d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+cost);
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])
+        d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    }
+    return d[m][n];
+  }
+  var SPELLING_COMMON={the:1,and:1,for:1,you:1,your:1,this:1,that:1,with:1,have:1,has:1,had:1,can:1,are:1,was:1,were:1,will:1,would:1,what:1,when:1,where:1,who:1,how:1,all:1,any:1,one:1,two:1,see:1,like:1,love:1,very:1,good:1,nice:1,big:1,small:1,happy:1,sad:1,red:1,blue:1,green:1,cat:1,dog:1,boy:1,girl:1,man:1,woman:1,mother:1,father:1,sister:1,brother:1,friend:1,teacher:1,student:1,school:1,home:1,house:1,room:1,book:1,pen:1,bag:1,day:1,sun:1,play:1,read:1,write:1,eat:1,drink:1,run:1,jump:1,sing:1,draw:1,look:1,open:1,close:1,sit:1,stand:1,here:1,there:1,now:1,then:1,than:1,they:1,them:1,she:1,her:1,his:1,him:1,its:1,our:1,out:1,not:1,yes:1,too:1,also:1,from:1,into:1,about:1,over:1,under:1,next:1,first:1,name:1,morning:1};
+  function paragraphSpellingMistakes(text,para){
+    var tokens=(text||"").match(/[A-Za-z]+(?:'[A-Za-z]+)?/g)||[];
+    var sentences=(text||"").split(/(?<=[.!?])\s+/).filter(function(x){return /[A-Za-z]/.test(x);});
+    var usedSet={};
+    para.words.forEach(function(w){
+      var pat=new RegExp("\\b"+w.en.replace(/ /g,"\\s+")+"s?\\b","i");
+      if(pat.test(text||"")) usedSet[w.en.toLowerCase()]=1;
+    });
+    var out=[],claimed={};
+    para.words.forEach(function(w){
+      var target=w.en.toLowerCase();
+      if(target.indexOf(" ")>=0||usedSet[target]) return;
+      var best=null,bestDist=99;
+      tokens.forEach(function(tok,ti){
+        if(claimed[ti]) return;
+        var low=tok.toLowerCase().replace(/'.*$/,"");
+        var singular=(low.length>3&&low.slice(-1)==="s"&&target.slice(-1)!=="s")?low.slice(0,-1):low;
+        if(singular===target||singular.length<3) return;
+        if(SPELLING_COMMON[singular]&&singular!==target) return;
+        if(singular[0]!==target[0]) return;
+        var dist=editDistance(singular,target);
+        var limit=target.length<=4?1:2;
+        if(dist>0&&dist<=limit&&dist<bestDist){ best={tok:tok,ti:ti,plural:singular!==low}; bestDist=dist; }
+      });
+      if(best){
+        claimed[best.ti]=1;
+        var correct=w.en+(best.plural?"s":"");
+        var sentence="";
+        for(var i=0;i<sentences.length;i++){
+          if(new RegExp("\\b"+best.tok+"\\b").test(sentences[i])){ sentence=sentences[i].trim(); break; }
+        }
+        var fixed=sentence?sentence.replace(new RegExp("\\b"+best.tok+"\\b"),
+          /^[A-Z]/.test(best.tok)?correct[0].toUpperCase()+correct.slice(1):correct):"";
+        out.push({wrong:best.tok,correct:correct,pic:w.pic,
+          letters:target.split("").join("-"),sentence:sentence,fixed:fixed});
+      }
+    });
+    return out;
+  }
+  function spellingMistakeHtml(m){
+    return '<div dir="rtl" style="text-align:right">❌ غلطتك: <b class="mistake-wrong" dir="ltr">'+escapeHtml(m.wrong)+'</b>'+
+      ' · ✅ الصح: <b class="mistake-right" dir="ltr">'+escapeHtml(m.correct)+'</b> '+(m.pic||"")+
+      '<div class="mistake-why">راجع إملاء الكلمة: <span dir="ltr">'+escapeHtml(m.letters)+'</span>'+
+      (m.fixed?'<br>الجملة الصح: <span dir="ltr">'+escapeHtml(m.fixed)+'</span>':"")+'</div></div>';
+  }
   function analyzeParagraph(text,para){
     var t=(text||"").trim();
     var wordList=t?t.split(/\s+/).filter(function(x){return /[A-Za-z]/.test(x);}):[];
@@ -1222,6 +1311,7 @@
     });
     var capitals=segs.filter(function(x){return /^\s*[A-Z]/.test(x);}).length;
     return {text:t,words:wordList.length,sentences:segs.length,used:used,missing:missing,
+      spelling:paragraphSpellingMistakes(t,para),
       startsCapital:/^[A-Z]/.test(t),endsStop:/[.!?]$/.test(t),
       allCapitals:segs.length>0&&capitals===segs.length};
   }
@@ -1236,6 +1326,12 @@
     html+=line(a.startsCapital&&a.allCapitals,"Capital letters at the start of sentences.",
       (a.startsCapital&&a.allCapitals)?"الحروف الكبيرة في أول الجمل مظبوطة.":"افتكر تبدأ كل جملة بحرف كبير Capital.");
     html+=line(a.endsStop,"Full stop at the end.","ما تنساش النقطة في آخر البراجراف.");
+    (a.spelling||[]).forEach(function(m){ html+=spellingMistakeHtml(m); });
+    var trulyMissing=a.missing.filter(function(en){
+      return !(a.spelling||[]).some(function(m){ return m.correct.replace(/s$/,"").toLowerCase()===en.toLowerCase(); });
+    });
+    if(trulyMissing.length)
+      html+='<div dir="rtl" style="text-align:right">📌 لسه ما استعملتش الكلمات دي: <b dir="ltr">'+escapeHtml(trulyMissing.join(", "))+'</b><span class="ar" dir="rtl">حط كل كلمة في جملة من دماغك يا بطل.</span></div>';
     html+='<div>⭐ Miss Hala will read your paragraph herself!<span class="ar" dir="rtl">مس هالة هتقرأ البراجراف بنفسها وتقولك رأيها 💜</span></div></div>';
     return html;
   }
@@ -1348,15 +1444,20 @@
     qs.forEach(function(q,qi){
       var opts = state.shuffled[qi], chosen = state.answers[qi];
       var correct = !!opts[chosen].correct;
-      if (correct) state.score++; else state.mistakes.push(q);
+      var correctOpt = opts.filter(function(o){ return o.correct; })[0];
+      if (correct) state.score++;
+      else state.mistakes.push({q:q,qi:qi,chosen:opts[chosen],correct:correctOpt});
       $("qblock"+qi).querySelectorAll(".opt").forEach(function(btn,i){
         btn.disabled = true;
         if (opts[i].correct) btn.classList.add("correct");
         else if (i===chosen) btn.classList.add("wrong");
         else btn.classList.add("dim");
       });
-      $("explain"+qi).innerHTML = (correct?"✅ Super! ":"💪 Not quite! ")+
-        '<span class="ar" dir="rtl">'+q.explain+'</span>';
+      $("explain"+qi).innerHTML = correct
+        ? '✅ Super! <span class="ar" dir="rtl">'+escapeHtml(q.explain)+'</span>'
+        : '💪 Not quite! <span class="ar" dir="rtl">❌ غلطتك: <b class="mistake-wrong">'+optionLabelHtml(opts[chosen])+'</b>'+
+          ' · ✅ الصح: <b class="mistake-right">'+optionLabelHtml(correctOpt)+'</b>'+
+          '<br>ليه؟ '+escapeHtml(q.explain)+'</span>';
     });
     if (para && state.paragraphAnalysis){
       $("paraText").disabled = true;
@@ -1389,16 +1490,30 @@
 
     var review = "";
     if (state.mistakes.length){
-      review = '<div class="review"><h3>Let\'s Learn These 📖 <span class="ar">راجع دول</span></h3><ul>'+
-        state.mistakes.map(function(q){
-          return '<li><b>'+q.explain+'</b></li>';
+      review = '<div class="review"><h3>Let\'s Learn These 📖 <span class="ar">راجع غلطاتك</span></h3><ul>'+
+        state.mistakes.map(function(m){
+          return '<li dir="rtl" style="text-align:right">'+
+            '<div class="mistake-q">سؤال '+(m.qi+1)+' · '+questionPromptHtml(m.q)+'</div>'+
+            '<div>❌ غلطتك: <b class="mistake-wrong">'+optionLabelHtml(m.chosen)+'</b></div>'+
+            '<div>✅ الصح: <b class="mistake-right">'+optionLabelHtml(m.correct)+'</b></div>'+
+            '<div class="mistake-why">ليه؟ '+escapeHtml(m.q.explain)+'</div></li>';
         }).join("")+'</ul></div>';
     } else {
       review = '<div class="review"><h3>All correct — nothing to review! 🏆<br><span class="ar">كله صح، مفيش غلطات!</span></h3></div>';
     }
 
     if (state.exam.paragraph && state.paragraphText){
-      review += '<div class="review"><h3>Your Paragraph ✍️ <span class="ar">البراجراف بتاعك</span></h3><ul><li dir="ltr" style="text-align:left"><b>'+escapeHtml(state.exam.paragraph.topic)+'</b><br>'+escapeHtml(state.paragraphText)+'</li></ul></div>';
+      review += '<div class="review"><h3>Your Paragraph ✍️ <span class="ar">البراجراف بتاعك</span></h3><ul><li dir="ltr" style="text-align:left"><b>'+escapeHtml(state.exam.paragraph.topic)+'</b><br>'+escapeHtml(state.paragraphText)+'</li>';
+      var paSpelling=(state.paragraphAnalysis&&state.paragraphAnalysis.spelling)||[];
+      paSpelling.forEach(function(m){ review += '<li>'+spellingMistakeHtml(m)+'</li>'; });
+      if(state.paragraphAnalysis){
+        var paMissing=state.paragraphAnalysis.missing.filter(function(en){
+          return !paSpelling.some(function(m){ return m.correct.replace(/s$/,"").toLowerCase()===en.toLowerCase(); });
+        });
+        if(paMissing.length)
+          review += '<li dir="rtl" style="text-align:right">📌 لسه ما استعملتش: <b dir="ltr">'+escapeHtml(paMissing.join(", "))+'</b><div class="mistake-why">حط كل كلمة في جملة من دماغك يا بطل.</div></li>';
+      }
+      review += '</ul></div>';
     }
     $("resultCard").innerHTML =
       nameLine+
@@ -1416,7 +1531,11 @@
     if (state.student && !state.resultSent){
       state.resultSent = true;
       var missed = state.mistakes.length
-        ? state.mistakes.map(function(q,i){ return (i+1) + ") " + q.explain; }).join("\n")
+        ? state.mistakes.map(function(m,i){
+            return (i+1) + ") سؤال " + (m.qi+1) + " (" + questionPromptText(m.q) + "): غلطتك: " +
+              optionLabelText(m.chosen) + " · الصح: " + optionLabelText(m.correct) +
+              " · ليه؟ " + m.q.explain;
+          }).join("\n")
         : "لا توجد أخطاء — كله صح 🏆";
       if (state.exam.paragraph && state.paragraphText && state.paragraphAnalysis){
         var pa = state.paragraphAnalysis;
@@ -1425,7 +1544,13 @@
           "\n"+state.paragraphText+
           "\n[Sentences: "+pa.sentences+" · Words: "+pa.words+" · Guide words used: "+pa.used.length+"/5"+
           (pa.missing.length?" · Not used: "+pa.missing.join(", "):"")+
-          " · Capital start: "+(pa.startsCapital?"yes":"no")+" · Full stop: "+(pa.endsStop?"yes":"no")+"]";
+          " · Capital start: "+(pa.startsCapital?"yes":"no")+" · Full stop: "+(pa.endsStop?"yes":"no")+"]"+
+          ((pa.spelling&&pa.spelling.length)
+            ? "\nغلطات إملاء البراجراف:\n"+pa.spelling.map(function(m){
+                return "غلطتك: "+m.wrong+" · الصح: "+m.correct+" ("+m.letters+")"+
+                  (m.fixed?" · الجملة الصح: "+m.fixed:"");
+              }).join("\n")
+            : "");
       }
       recordEvent({ student_name:state.name, student_group:state.student.group,
         event_type:"result", exam_name:state.exam ? state.exam.title : null,
