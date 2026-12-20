@@ -201,6 +201,13 @@
   .opt.wrong{background:var(--red-soft);border-color:var(--red)}
   .opt.wrong .num{background:var(--red)}
   .opt.dim{opacity:.55}
+  .opt.pop{animation:optpop .45s ease both}
+  .opt.shake{animation:optshake .45s ease both}
+  @keyframes optpop{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+  @keyframes optshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  .explainline.instant-good{color:#0c6b57;font-size:20px}
+  .explainline.instant-bad{color:#a11f28;font-size:18px}
+  @media (prefers-color-scheme:dark){.explainline.instant-good{color:#7fe8cf}.explainline.instant-bad{color:#ffb3ba}}
   .feedback{margin-top:16px;border-radius:20px;padding:14px 16px;text-align:center;font-size:21px;font-weight:900;animation:feedpop .3s ease both}
   @keyframes feedpop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
   .feedback.good{background:var(--mint-soft);color:#0c6b57}
@@ -860,13 +867,50 @@
     o.start(t); o.stop(t + dur + 0.05);
   }
   function sfxPop(){ tone(540, 0, 0.1, "sine", 0.1, 190); }
+  /* Instant per-question feedback (Hala's request): every correct answer
+     gets a DIFFERENT cheerful chime melody + the next praise voice in
+     rotation (Super / Great / My superhero / Wow / Excellent / Well done),
+     every wrong answer a gentle sad descending sound. */
+  var CORRECT_MELODIES = [
+    [659.25, 783.99, 1046.5],
+    [523.25, 659.25, 783.99, 1046.5],
+    [783.99, 1046.5, 1318.5],
+    [587.33, 880, 1174.66],
+    [659.25, 987.77, 1318.5, 1567.98],
+    [1046.5, 783.99, 1046.5, 1318.5]
+  ];
+  var SAD_MELODIES = [
+    [392, 329.63, 261.63],
+    [440, 349.23, 293.66],
+    [329.63, 293.66, 246.94]
+  ];
+  var correctSoundIdx = 0, wrongSoundIdx = 0;
   function sfxCorrect(){
-    [659.25, 783.99, 1046.5].forEach(function(f, i){ tone(f, i * 0.08, 0.38, "triangle", 0.14); });
-    tone(1567.98, 0.24, 0.4, "sine", 0.05);
+    var notes = CORRECT_MELODIES[correctSoundIdx % CORRECT_MELODIES.length];
+    correctSoundIdx++;
+    notes.forEach(function(f, i){ tone(f, i * 0.09, 0.38, "triangle", 0.14); });
+    tone(notes[notes.length-1] * 1.5, notes.length * 0.09, 0.42, "sine", 0.05);
   }
   function sfxWrong(){
-    tone(392, 0, 0.28, "triangle", 0.08);
-    tone(329.63, 0.16, 0.36, "triangle", 0.08);
+    var notes = SAD_MELODIES[wrongSoundIdx % SAD_MELODIES.length];
+    wrongSoundIdx++;
+    notes.forEach(function(f, i){ tone(f, i * 0.17, i === notes.length-1 ? 0.5 : 0.3, "triangle", 0.08, i === notes.length-1 ? f * 0.94 : null); });
+  }
+  /* Play chime + next praise voice together; praise rotates so no two
+     correct answers in a row sound the same. Respects the sound toggle. */
+  function instantCorrectFeedback(){
+    if (!funSounds) return null;
+    ensureCtx();
+    sfxCorrect();
+    var p = PRAISE[praiseIdx % PRAISE.length];
+    praiseIdx++;
+    playPraise(p);
+    return p;
+  }
+  function instantWrongFeedback(){
+    if (!funSounds) return;
+    ensureCtx();
+    sfxWrong();
   }
   function sfxFanfare(big){
     if (big){
@@ -1191,7 +1235,7 @@
     }
     if (state.guest) state.guestExamStarted = true;
     state.idx = 0; state.score = 0; state.locked = false;
-    state.mistakes = []; state.resultSent = false; state.answers = {};
+    state.mistakes = []; state.resultSent = false; state.answers = {}; state.answeredLocked = {};
     state.paragraphText = ""; state.paragraphAnalysis = null;
     state.shuffled = currentQuestions().map(function(q){ return shuffle(q.options); });
     show("examScreen");
@@ -1364,7 +1408,7 @@
     $("scoreChip").textContent = "📝 " + Object.keys(state.answers).length + " / " + qs.length;
     $("progressFill").style.width = (Object.keys(state.answers).length/qs.length*100)+"%";
     var html = '<h2>'+state.exam.title+' '+state.exam.icon+'</h2>'+
-      '<p class="h2ar ar" dir="rtl">حل كل الأسئلة تحت بعض زي ورقة الامتحان، وبعدين دوس تسليم 📝</p>';
+      '<p class="h2ar ar" dir="rtl">حل كل الأسئلة تحت بعض زي ورقة الامتحان 🎧 كل إجابة صح ليها صوت تشجيع مختلف، وبعدين دوس تسليم 📝</p>';
     qs.forEach(function(q,qi){
       var opts = state.shuffled[qi];
       var isPics = !!opts[0].pic;
@@ -1406,11 +1450,32 @@
     $("questionCard").querySelectorAll(".opt").forEach(function(btn){
       btn.addEventListener("click", function(){
         if (state.locked) return;
-        sfxPop();
         var qi = Number(btn.getAttribute("data-q"));
-        state.answers[qi] = Number(btn.getAttribute("data-i"));
-        $("qblock"+qi).querySelectorAll(".opt").forEach(function(b){ b.classList.remove("selected"); });
+        if (state.answeredLocked[qi]) return;   /* first tap is the answer */
+        state.answeredLocked[qi] = true;
+        var oi = Number(btn.getAttribute("data-i"));
+        state.answers[qi] = oi;
+        var isCorrect = !!state.shuffled[qi][oi].correct;
+        $("qblock"+qi).querySelectorAll(".opt").forEach(function(b){
+          b.classList.remove("selected");
+          b.disabled = true;
+          if (b !== btn) b.classList.add("dim");
+        });
         btn.classList.add("selected");
+        var line = $("explain"+qi);
+        if (isCorrect){
+          btn.classList.add("correct", "pop");
+          var praise = instantCorrectFeedback();
+          var shown = praise || PRAISE[praiseIdx % PRAISE.length];
+          if (!praise) praiseIdx++;
+          line.className = "explainline instant-good";
+          line.innerHTML = shown.txt + ' <span class="ar" dir="rtl">' + shown.ar + '</span>';
+        } else {
+          btn.classList.add("wrong", "shake");
+          instantWrongFeedback();
+          line.className = "explainline instant-bad";
+          line.innerHTML = '💪 Not quite! <span class="ar" dir="rtl">مش دي يا بطل، كمّل السؤال اللي بعده وهتعرف الصح لما تسلّم 💜</span>';
+        }
         $("scoreChip").textContent = "📝 " + Object.keys(state.answers).length + " / " + qs.length;
         $("progressFill").style.width = (Object.keys(state.answers).length/qs.length*100)+"%";
       });
